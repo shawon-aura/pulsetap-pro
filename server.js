@@ -35,6 +35,9 @@ const apiKey = (process.env.GEMINI_API_KEY || "").trim();
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
+const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
+const WEB_APP_URL = (process.env.WEB_APP_URL || "https://pulsetap-pro.onrender.com/").trim();
+
 const ALLOWED_MODES = ["snake", "ludo", "dodger", "collector", "tap_reflex"];
 
 const app = express();
@@ -273,6 +276,41 @@ app.all("/api/monetag-postback", async (req, res) => {
     return res.status(200).send("OK");
   } catch (err) {
     console.error("Monetag postback error:", err);
+    return res.status(200).send("OK");
+  }
+});
+
+// Telegram Bot Webhook Endpoint
+app.post("/api/telegram-webhook", async (req, res) => {
+  try {
+    if (!BOT_TOKEN) return res.status(200).send("OK");
+    const msg = req.body?.message;
+    const chatId = msg?.chat?.id;
+    const text = (msg?.text || "").trim();
+
+    if (chatId && text) {
+      const replyText =
+        text === "/start"
+          ? "স্বাগতম PulseTap Pro-তে! নিচের বাটন চেপে গেম ড্যাশবোর্ড খুলুন অথবা যেকোনো গেম আইডিয়া লিখুন।"
+          : "গেম ড্যাশবোর্ড খুলতে নিচের বাটনে ক্লিক করুন:";
+
+      await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: replyText,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: "🎮 Open PulseTap Pro", web_app: { url: WEB_APP_URL } }],
+            ],
+          },
+        }),
+      });
+    }
+    return res.status(200).send("OK");
+  } catch (err) {
+    console.error("Telegram webhook error:", err);
     return res.status(200).send("OK");
   }
 });
