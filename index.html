@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PulseTap Hub — Pro Arcade</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://libtl.com/sdk.js" data-zone="12417107" data-sdk="show_12417107"></script>
+  <style>
+    :root {
+      --bg: #050811;
+      --surface: #0d1322;
+      --surface-2: #151f36;
+      --surface-3: #1e2b4a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.35);
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --purple: #a855f7;
+      --border: rgba(148, 163, 184, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: radial-gradient(circle at top right, #111c38 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(5, 8, 17, 0.88);
+      backdrop-filter: blur(14px);
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 900; letter-spacing: 0.3px; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .brand span { color: var(--accent); }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 12px; font-weight: 700;
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 6px 11px; border-radius: 999px; color: var(--text);
+    }
+    .icon-btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 14px 16px; }
+    .page { display: none; animation: fadeIn 0.2s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0.5; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: linear-gradient(180deg, rgba(19, 29, 52, 0.92), rgba(11, 17, 31, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .game-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 560px) { .game-cards-grid { grid-template-columns: repeat(3, 1fr); } }
+
+    .game-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      text-align: left;
+    }
+    .game-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.14);
+    }
+    .game-tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .game-icon-box {
+      width: 44px; height: 44px; border-radius: 13px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .mode-pill {
+      font-size: 10px; font-weight: 800; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .game-tile-name { font-size: 14px; font-weight: 800; line-height: 1.3; color: var(--text); }
+    .game-tile-sub { font-size: 11px; color: var(--muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .play-chip {
+      align-self: flex-start;
+      font-size: 11px; font-weight: 800; color: #04130d;
+      background: var(--accent); padding: 4px 10px; border-radius: 8px;
+    }
+
+    .dash-topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+    }
+    .back-btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .back-btn:hover { border-color: var(--blue); }
+    .dash-identity { display: flex; align-items: center; gap: 10px; }
+    .dash-icon {
+      width: 42px; height: 42px; border-radius: 12px; background: var(--surface-2);
+      border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+      font-size: 21px;
+    }
+    .game-title { font-size: 18px; font-weight: 900; }
+    .game-desc { color: var(--muted); font-size: 12px; margin-top: 2px; line-height: 1.35; }
+
+    .hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .hud-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 8px 10px; text-align: center;
+    }
+    .hud-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .hud-val { font-size: 17px; font-weight: 900; margin-top: 2px; color: var(--accent); }
+
+    .stage-wrap {
+      margin-top: 12px;
+      background: #060a14;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      min-height: 300px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+    }
+    canvas#gameCanvas { width: 100%; height: 300px; display: block; }
+
+    .ludo-panel { width: 100%; padding: 14px; }
+    .ludo-track { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 12px 0; }
+    .ludo-cell {
+      aspect-ratio: 1; border-radius: 8px; background: var(--surface-2);
+      border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; color: var(--muted);
+    }
+    .ludo-cell.safe { border-color: rgba(245, 158, 11, 0.5); color: var(--amber); }
+    .ludo-cell.goal { background: rgba(16, 185, 129, 0.2); border-color: var(--accent); color: var(--accent); }
+    .ludo-cell.token { background: var(--accent); color: #04130d; box-shadow: 0 0 12px var(--accent-glow); }
+    .ludo-cell.bot { background: var(--rose); color: #fff; }
+    .ludo-controls { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .dice-box {
+      width: 54px; height: 54px; border-radius: 14px; background: var(--surface-2);
+      border: 2px solid var(--amber); display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 900; color: var(--amber);
+    }
+
+    .dpad {
+      display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; justify-content: center; margin-top: 10px;
+    }
+    .dpad button {
+      height: 44px; border-radius: 12px; background: var(--surface-2);
+      border: 1px solid var(--border); color: var(--text); font-weight: 800; font-size: 15px; cursor: pointer;
+    }
+    .dpad button:active { background: var(--accent); color: #04130d; }
+
+    .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    button.primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #03130c; border: none; border-radius: 12px;
+      padding: 11px 16px; font-weight: 800; font-size: 14px; cursor: pointer;
+      box-shadow: 0 6px 18px var(--accent-glow);
+    }
+    button.secondary {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px 14px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    button.reward-btn {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #160c00; border: none; border-radius: 12px;
+      padding: 11px 14px; font-weight: 800; font-size: 13px; cursor: pointer;
+    }
+    .ad-status { margin-top: 8px; font-size: 12px; color: var(--amber); min-height: 16px; }
+
+    .chip-row { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--blue); color: var(--text); }
+
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (min-width: 520px) { .grid { grid-template-columns: repeat(6, 1fr); } }
+    .level-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 6px; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    .level-btn:hover { border-color: var(--accent); }
+
+    input, textarea {
+      width: 100%; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; margin-bottom: 10px;
+      font-size: 14px;
+    }
+    .chat-box {
+      max-height: 270px; overflow-y: auto; display: flex; flex-direction: column;
+      gap: 9px; margin-bottom: 12px; padding-right: 2px;
+    }
+    .msg { padding: 10px 13px; border-radius: 14px; font-size: 14px; line-height: 1.45; }
+    .msg.user { background: linear-gradient(135deg, #2563eb, #1d4ed8); align-self: flex-end; max-width: 82%; }
+    .msg.ai { background: var(--surface-2); border: 1px solid var(--border); align-self: flex-start; max-width: 88%; }
+    .muted { color: var(--muted); font-size: 13px; }
+
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(8, 13, 25, 0.94); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 6px;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 12px;
+      font-weight: 800; padding: 7px 4px; cursor: pointer; border-radius: 10px;
+    }
+    .nav-btn.active { color: var(--accent); background: rgba(16, 185, 129, 0.12); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="brand-dot"></span>Pulse<span>Tap</span> Pro</div>
+    <div class="header-right">
+      <button class="icon-btn" id="soundToggle">🔊 SFX</button>
+      <div class="pill" id="userBadge">Player</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. Games Tab -->
+    <section id="page-games" class="page active">
+      <div id="gamesLibraryView">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3>Saved Custom Games</h3>
+              <p class="muted" style="margin-top:2px;">AI দিয়ে তৈরি সেভ করা গেম—ক্লিক করে আলাদা ড্যাশবোর্ডে খেলুন।</p>
+            </div>
+            <button class="secondary" id="refreshGamesBtn" style="padding:7px 12px; font-size:12px;">Sync</button>
+          </div>
+          <div id="savedGamesGrid" class="game-cards-grid">
+            <p class="muted">লোড হচ্ছে...</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Featured Arcade Modes</h4>
+          <p class="muted" style="margin:3px 0 10px;">বিভিন্ন গেম ইঞ্জিনের আইকন ও কার্ড থেকে সরাসরি শুরু করুন।</p>
+          <div id="featuredGamesGrid" class="game-cards-grid"></div>
+        </div>
+
+        <div class="card">
+          <h4>Preset Levels (1–108)</h4>
+          <p class="muted" style="margin:4px 0 10px;">যেকোনো লেভেলে ক্লিক করলে গেম ড্যাশবোর্ড খুলে যাবে।</p>
+          <div class="grid" id="levelGrid"></div>
+        </div>
+      </div>
+
+      <!-- Dedicated Game Dashboard -->
+      <div id="gameDashboardView" style="display:none;">
+        <div class="card">
+          <div class="dash-topbar">
+            <button class="back-btn" id="backToGamesBtn">← All Games</button>
+            <span class="mode-pill" id="modeTag">TAP REFLEX</span>
+          </div>
+
+          <div class="dash-identity">
+            <div class="dash-icon" id="dashIcon">⚡</div>
+            <div>
+              <div class="game-title" id="gameTitle">Level 1 — Neon Reflex</div>
+              <div class="game-desc" id="gameDesc">টার্গেটে দ্রুত ট্যাপ করে স্কোর বাড়ান।</div>
+            </div>
+          </div>
+
+          <div class="hud">
+            <div class="hud-box"><div class="hud-label">Score</div><div class="hud-val" id="scoreVal">0</div></div>
+            <div class="hud-box"><div class="hud-label">Best</div><div class="hud-val" id="bestVal">0</div></div>
+            <div class="hud-box"><div class="hud-label">Status</div><div class="hud-val" id="statusVal">15s</div></div>
+          </div>
+
+          <div class="stage-wrap" id="stageWrap">
+            <canvas id="gameCanvas" width="640" height="300"></canvas>
+            <div class="ludo-panel" id="ludoPanel" style="display:none;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="muted" id="ludoInfo">আপনি (🟢) বনাম AI Bot (🔴) — ২০ ঘরের রেস!</span>
+                <span class="pill" id="ludoPosBadge">Pos: 1 / 20</span>
+              </div>
+              <div class="ludo-track" id="ludoTrack"></div>
+              <div class="ludo-controls">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div class="dice-box" id="diceBox">🎲</div>
+                  <button class="primary" id="rollDiceBtn">Roll Dice</button>
+                </div>
+                <span class="muted" id="ludoLog">ডাইস রোল করে শুরু করুন।</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dpad" id="dpadBox" style="display:none;">
+            <div></div>
+            <button data-dir="UP">▲</button>
+            <div></div>
+            <button data-dir="LEFT">◀</button>
+            <button data-dir="DOWN">▼</button>
+            <button data-dir="RIGHT">▶</button>
+          </div>
+
+          <div class="actions">
+            <button class="primary" id="startBtn">Start / Restart</button>
+            <button class="secondary" id="nextLvlBtn">Next Level</button>
+            <button class="reward-btn" id="bonusAdBtn">🎁 +15 Pts (Ad)</button>
+          </div>
+          <div class="ad-status" id="adStatusText"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. AI Game Maker -->
+    <section id="page-ai-maker" class="page">
+      <div class="card">
+        <h3>AI Multi-Engine Game Maker</h3>
+        <p class="muted" style="margin:4px 0 10px;">যে কোনো গেমের আইডিয়া লিখুন—সাপ, লুডু, ডজার, কালেক্টর বা ট্যাপ রিফ্লেক্স।</p>
+        <div class="chip-row">
+          <button class="chip" data-prompt="নিয়ন সাপ খেলা, দ্রুত খাবার খেয়ে বড় হও">🐍 সাপ খেলা</button>
+          <button class="chip" data-prompt="লুডু বোর্ড রেস চ্যালেঞ্জ, ডাইস চালিয়ে জিতুন">🎲 লুডু গেম</button>
+          <button class="chip" data-prompt="মহাকাশে উল্কা এড়িয়ে টিকে থাকার ডজার গেম">☄️ ডজার গেম</button>
+          <button class="chip" data-prompt="গোল্ড কয়েন কালেক্টর গেম, লাল বোম্ব এড়ান">🪙 কালেক্টর</button>
+        </div>
+        <textarea id="aiGamePrompt" rows="2" placeholder="যেমন: সাপ খেলা, লুডু বোর্ড গেম, অথবা দ্রুত ট্যাপ চ্যালেঞ্জ..."></textarea>
+        <button class="primary" id="generateGameBtn">Generate & Save Game</button>
+        <p class="muted" id="aiGameStatus" style="margin-top:8px;"></p>
+      </div>
+    </section>
+
+    <!-- 3. AI Chat -->
+    <section id="page-chat" class="page">
+      <div class="card">
+        <h3>AI Arcade Assistant</h3>
+        <p class="muted" style="margin-bottom:10px;">গেমের নিয়ম, টিপস বা নতুন গেম আইডিয়া নিয়ে কথা বলুন।</p>
+        <div class="chat-box" id="chatBox">
+          <div class="msg ai">স্বাগতম PulseTap Pro-তে! সাপ, লুডু, ডজার বা কালেক্টর গেম নিয়ে কোনো সাহায্য লাগলে বলুন।</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input id="chatInput" type="text" placeholder="মেসেজ লিখুন..." style="margin-bottom:0;" />
+          <button class="primary" id="sendChatBtn">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Info -->
+    <section id="page-info" class="page">
+      <div class="card">
+        <h3>PulseTap Pro Architecture</h3>
+        <p class="muted" style="margin-top:8px; line-height:1.6;">
+          • <strong>Game Library & Dedicated Dashboard:</strong> প্রতিটি গেমের আইকন, নাম ও আলাদা প্লে ড্যাশবোর্ড<br />
+          • <strong>Multi-Engine AI Maker:</strong> Snake, Ludo Board Race, Dodger, Collector ও Tap Reflex<br />
+          • <strong>Monetag Zone 12417107:</strong> In-App Interstitial, Rewarded Interstitial ও Rewarded Popup
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="nav-btn active" data-page="page-games">Games</button>
+    <button class="nav-btn" data-page="page-ai-maker">AI Maker</button>
+    <button class="nav-btn" data-page="page-chat">AI Chat</button>
+    <button class="nav-btn" data-page="page-info">Info</button>
+  </nav>
+
+  <script>
+    const BACKEND_URL = "";
+
+    // Monetag Zone 12417107 Initialization
+    function initMonetag() {
+      if (typeof window.show_12417107 !== "function") return;
+      try {
+        window.show_12417107({
+          type: "inApp",
+          inAppSettings: {
+            frequency: 2,
+            capping: 0.1,
+            interval: 30,
+            timeout: 5,
+            everyPage: false,
+          },
+        });
+      } catch (e) {
+        console.warn("Monetag inApp init warning:", e);
+      }
+    }
+
+    window.addEventListener("load", () => {
+      setTimeout(initMonetag, 400);
+    });
+
+    function showRewardedInterstitial(onReward) {
+      const adStatus = document.getElementById("adStatusText");
+      if (typeof window.show_12417107 !== "function") {
+        adStatus.textContent = "অ্যাড SDK লোড হচ্ছে, একটু পর আবার চেষ্টা করুন।";
+        return;
+      }
+      adStatus.textContent = "Rewarded অ্যাড লোড হচ্ছে...";
+      window
+        .show_12417107()
+        .then(() => {
+          adStatus.textContent = "অ্যাড সম্পন্ন হয়েছে! বোনাস যুক্ত করা হলো।";
+          if (typeof onReward === "function") onReward();
+        })
+        .catch(() => {
+          adStatus.textContent = "অ্যাড বাতিল বা সম্পন্ন হয়নি।";
+        });
+    }
+
+    function showRewardedPopup(onDone) {
+      if (typeof window.show_12417107 !== "function") {
+        if (typeof onDone === "function") onDone();
+        return;
+      }
+      window
+        .show_12417107("pop")
+        .then(() => {
+          if (typeof onDone === "function") onDone();
+        })
+        .catch(() => {
+          if (typeof onDone === "function") onDone();
+        });
+    }
+
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const firstName = tg.initDataUnsafe?.user?.first_name;
+      if (firstName) document.getElementById("userBadge").textContent = firstName;
+    }
+
+    function getModeIcon(mode, title = "") {
+      const m = (mode || "").toLowerCase();
+      const t = (title || "").toLowerCase();
+      if (m === "snake" || t.includes("snake") || t.includes("সাপ")) return "🐍";
+      if (m === "ludo" || t.includes("ludo") || t.includes("লুডু") || t.includes("dice")) return "🎲";
+      if (m === "dodger" || t.includes("dodge") || t.includes("meteor") || t.includes("বাধা")) return "☄️";
+      if (m === "collector" || t.includes("coin") || t.includes("gem") || t.includes("collect")) return "🪙";
+      return "⚡";
+    }
+
+    let soundEnabled = true;
+    let audioCtx = null;
+    function playTone(freq = 520, duration = 0.07, type = "sine") {
+      if (!soundEnabled) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+
+    document.getElementById("soundToggle").addEventListener("click", (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? "🔊 SFX" : "🔇 Mute";
+    });
+
+    const gamesLibraryView = document.getElementById("gamesLibraryView");
+    const gameDashboardView = document.getElementById("gameDashboardView");
+
+    function showLibraryView() {
+      stopLoops();
+      gameDashboardView.style.display = "none";
+      gamesLibraryView.style.display = "block";
+      loadSavedGames();
+    }
+
+    function openGameInDashboard(cfg, key = cfg.id || "lvl_1") {
+      gamesLibraryView.style.display = "none";
+      gameDashboardView.style.display = "block";
+      document.getElementById("adStatusText").textContent = "";
+      applyGameConfig(cfg, key);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.getElementById("backToGamesBtn").addEventListener("click", () => {
+      showRewardedPopup(() => {
+        showLibraryView();
+      });
+    });
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.page).classList.add("active");
+        if (btn.dataset.page === "page-games") {
+          showLibraryView();
+        }
+      });
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.getElementById("aiGamePrompt").value = chip.dataset.prompt;
+      });
+    });
+
+    const FEATURED_GAMES = [
+      {
+        id: "feat_snake",
+        gameMode: "snake",
+        title: "Neon Snake Pro",
+        description: "খাবার খেয়ে সাপ বড় করুন, দেয়াল ও নিজের লেজ এড়িয়ে চলুন।",
+        durationSec: 45,
+        targetSizePx: 48,
+        pointsPerTap: 2,
+        speedLevel: 5,
+        targetColor: "#10b981",
+        targetLabel: "SNAKE",
+      },
+      {
+        id: "feat_ludo",
+        gameMode: "ludo",
+        title: "Ludo Board Race",
+        description: "ডাইস রোল করে ২০ ঘরের বোর্ডে AI Bot-এর আগে ফিনিশে পৌঁছান।",
+        durationSec: 45,
+        targetSizePx: 50,
+        pointsPerTap: 2,
+        speedLevel: 5,
+        targetColor: "#f59e0b",
+        targetLabel: "ROLL",
+      },
+      {
+        id: "feat_dodger",
+        gameMode: "dodger",
+        title: "Meteor Dodger",
+        description: "বাম-ডানে সরে এসে উল্কা/বাধা এড়িয়ে টিকে থাকুন।",
+        durationSec: 25,
+        targetSizePx: 44,
+        pointsPerTap: 2,
+        speedLevel: 6,
+        targetColor: "#f43f5e",
+        targetLabel: "DODGE",
+      },
+      {
+        id: "feat_collector",
+        gameMode: "collector",
+        title: "Gold Coin Catcher",
+        description: "সোনালী কয়েন ধরুন, লাল বোম্ব এড়িয়ে স্কোর বাড়ান।",
+        durationSec: 25,
+        targetSizePx: 52,
+        pointsPerTap: 2,
+        speedLevel: 5,
+        targetColor: "#38bdf8",
+        targetLabel: "CATCH",
+      },
+      {
+        id: "feat_reflex",
+        gameMode: "tap_reflex",
+        title: "Hyper Tap Reflex",
+        description: "টার্গেটে দ্রুত ট্যাপ করে সর্বোচ্চ রিফ্লেক্স স্কোর গড়ুন।",
+        durationSec: 18,
+        targetSizePx: 46,
+        pointsPerTap: 2,
+        speedLevel: 6,
+        targetColor: "#a855f7",
+        targetLabel: "TAP",
+      },
+    ];
+
+    function renderGameTile(g, key) {
+      const tile = document.createElement("div");
+      tile.className = "game-tile";
+      const icon = getModeIcon(g.gameMode, g.title);
+      const modeText = (g.gameMode || "tap_reflex").replace("_", " ");
+      tile.innerHTML = `
+        <div>
+          <div class="game-tile-top">
+            <div class="game-icon-box">${icon}</div>
+            <span class="mode-pill">${escapeHtml(modeText)}</span>
+          </div>
+          <div class="game-tile-name" style="margin-top:9px;">${escapeHtml(g.title)}</div>
+          <div class="game-tile-sub" style="margin-top:4px;">${escapeHtml(g.description || "")}</div>
+        </div>
+        <span class="play-chip">▶ Open Dashboard</span>
+      `;
+      tile.addEventListener("click", () => openGameInDashboard(g, key));
+      return tile;
+    }
+
+    const featuredGrid = document.getElementById("featuredGamesGrid");
+    FEATURED_GAMES.forEach((fg) => featuredGrid.appendChild(renderGameTile(fg, fg.id)));
+
+    const TOTAL_LEVELS = 108;
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const ludoPanel = document.getElementById("ludoPanel");
+    const dpadBox = document.getElementById("dpadBox");
+
+    let currentLevel = 1;
+    let activeKey = "lvl_1";
+    let activeConfig = getPresetConfig(1);
+    let score = 0;
+    let timeLeft = 15;
+    let running = false;
+    let rafId = null;
+    let countdownId = null;
+    let lastFrameTime = 0;
+
+    let tapTarget = { x: 200, y: 140, r: 28 };
+    let snakeState = null;
+    let dodgerState = null;
+    let collectorState = null;
+    let ludoState = null;
+
+    function getPresetConfig(lvl) {
+      const modes = ["tap_reflex", "dodger", "collector", "snake", "ludo"];
+      const mode = lvl <= 3 ? "tap_reflex" : modes[(lvl - 1) % modes.length];
+      return {
+        id: "lvl_" + lvl,
+        gameMode: mode,
+        title: `Level ${lvl} — ${mode.replace("_", " ").toUpperCase()}`,
+        description:
+          mode === "snake"
+            ? "সাপ চালিয়ে খাবার খান (সোয়াইপ, কিবোর্ড বা নিচের বাটন ব্যবহার করুন)।"
+            : mode === "ludo"
+              ? "ডাইস চালিয়ে ২০ ঘরের বোর্ডে বটের আগে ফিনিশে পৌঁছান!"
+              : mode === "dodger"
+                ? "বাম-ডানে সরে এসে লাল বিপদ এড়িয়ে টিকে থাকুন।"
+                : mode === "collector"
+                  ? "সোনালী কয়েন ধরুন, লাল বোম্ব এড়ান।"
+                  : `টার্গেট সাইজ ${Math.max(36, 66 - (lvl % 24))}px | +${1 + Math.floor(lvl / 20)} pts`,
+        durationSec: mode === "snake" || mode === "ludo" ? 45 : 18,
+        targetSizePx: Math.max(36, 66 - (lvl % 24)),
+        pointsPerTap: 1 + Math.floor(lvl / 20),
+        speedLevel: Math.min(10, 3 + Math.floor(lvl / 15)),
+        targetColor: mode === "dodger" ? "#f43f5e" : mode === "collector" ? "#38bdf8" : "#10b981",
+        targetLabel: "GO",
+      };
+    }
+
+    function getBest(key) {
+      return Number(localStorage.getItem("best_" + key) || 0);
+    }
+    function saveBest(key, val) {
+      if (val > getBest(key)) localStorage.setItem("best_" + key, String(val));
+    }
+
+    function stopLoops() {
+      running = false;
+      cancelAnimationFrame(rafId);
+      clearInterval(countdownId);
+    }
+
+    function applyGameConfig(cfg, key = cfg.id || "lvl_1") {
+      stopLoops();
+      activeConfig = cfg;
+      activeKey = key;
+      score = 0;
+      timeLeft = cfg.durationSec || 20;
+
+      const mode = cfg.gameMode || "tap_reflex";
+      document.getElementById("dashIcon").textContent = getModeIcon(mode, cfg.title);
+      document.getElementById("modeTag").textContent = mode.replace("_", " ").toUpperCase();
+      document.getElementById("gameTitle").textContent = cfg.title;
+      document.getElementById("gameDesc").textContent = cfg.description;
+      document.getElementById("scoreVal").textContent = "0";
+      document.getElementById("bestVal").textContent = String(getBest(activeKey));
+      document.getElementById("statusVal").textContent = mode === "ludo" ? "READY" : `${timeLeft}s`;
+
+      const isLudo = mode === "ludo";
+      canvas.style.display = isLudo ? "none" : "block";
+      ludoPanel.style.display = isLudo ? "block" : "none";
+      dpadBox.style.display = mode === "snake" || mode === "dodger" ? "grid" : "none";
+
+      initModeState(mode);
+      if (isLudo) {
+        renderLudo();
+      } else {
+        renderIdleCanvas(mode);
+      }
+    }
+
+    function initModeState(mode) {
+      if (mode === "tap_reflex") {
+        const r = Math.max(18, (activeConfig.targetSizePx || 52) / 2);
+        tapTarget = {
+          x: r + 20 + Math.random() * (canvas.width - 2 * r - 40),
+          y: r + 20 + Math.random() * (canvas.height - 2 * r - 40),
+          r,
+        };
+      } else if (mode === "snake") {
+        const grid = 20;
+        const cols = Math.floor(canvas.width / grid);
+        const rows = Math.floor(canvas.height / grid);
+        snakeState = {
+          grid, cols, rows,
+          body: [{ x: 6, y: 7 }, { x: 5, y: 7 }, { x: 4, y: 7 }],
+          dir: { x: 1, y: 0 },
+          nextDir: { x: 1, y: 0 },
+          food: { x: 15, y: 7 },
+          stepAcc: 0,
+        };
+      } else if (mode === "dodger") {
+        dodgerState = {
+          playerX: canvas.width / 2,
+          playerY: canvas.height - 34,
+          playerW: 44,
+          moveDir: 0,
+          hazards: [],
+          spawnAcc: 0,
+        };
+      } else if (mode === "collector") {
+        collectorState = {
+          basketX: canvas.width / 2,
+          basketY: canvas.height - 30,
+          basketW: 64,
+          moveDir: 0,
+          items: [],
+          spawnAcc: 0,
+        };
+      } else if (mode === "ludo") {
+        ludoState = {
+          playerPos: 0,
+          botPos: 0,
+          finished: false,
+          safeTiles: [4, 9, 14],
+        };
+      }
+    }
+
+    function renderIdleCanvas(mode) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#070c18";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 18px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(`Start চাপুন — ${mode.replace("_", " ").toUpperCase()}`, canvas.width / 2, canvas.height / 2);
+    }
+
+    function startGame() {
+      stopLoops();
+      const mode = activeConfig.gameMode || "tap_reflex";
+      score = 0;
+      timeLeft = activeConfig.durationSec || 20;
+      running = true;
+      document.getElementById("scoreVal").textContent = "0";
+      document.getElementById("statusVal").textContent = mode === "ludo" ? "PLAYING" : `${timeLeft}s`;
+      initModeState(mode);
+      playTone(620, 0.08);
+
+      if (mode === "ludo") {
+        renderLudo();
+        document.getElementById("ludoLog").textContent = "Roll Dice চাপুন!";
+        return;
+      }
+
+      countdownId = setInterval(() => {
+        if (!running) return;
+        timeLeft -= 1;
+        document.getElementById("statusVal").textContent = `${timeLeft}s`;
+        if (timeLeft <= 0) finishGame();
+      }, 1000);
+
+      lastFrameTime = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function finishGame(customMsg = null) {
+      stopLoops();
+      saveBest(activeKey, score);
+      document.getElementById("bestVal").textContent = String(getBest(activeKey));
+      document.getElementById("statusVal").textContent = customMsg || "DONE";
+      playTone(320, 0.16, "triangle");
+    }
+
+    function addScore(pts) {
+      score += pts;
+      document.getElementById("scoreVal").textContent = String(score);
+      saveBest(activeKey, score);
+      document.getElementById("bestVal").textContent = String(getBest(activeKey));
+      playTone(760, 0.06);
+    }
+
+    document.getElementById("bonusAdBtn").addEventListener("click", () => {
+      showRewardedInterstitial(() => {
+        addScore(15);
+      });
+    });
+
+    function loop(now) {
+      if (!running) return;
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      const mode = activeConfig.gameMode || "tap_reflex";
+      const speed = activeConfig.speedLevel || 5;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#070c18";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (mode === "tap_reflex") {
+        ctx.beginPath();
+        ctx.arc(tapTarget.x, tapTarget.y, tapTarget.r, 0, Math.PI * 2);
+        ctx.fillStyle = activeConfig.targetColor || "#10b981";
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 13px system-ui";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(activeConfig.targetLabel || "TAP", tapTarget.x, tapTarget.y);
+      } else if (mode === "snake" && snakeState) {
+        const stepInterval = Math.max(0.075, 0.24 - speed * 0.015);
+        snakeState.stepAcc += dt;
+        if (snakeState.stepAcc >= stepInterval) {
+          snakeState.stepAcc = 0;
+          snakeState.dir = snakeState.nextDir;
+          const head = snakeState.body[0];
+          const nx = head.x + snakeState.dir.x;
+          const ny = head.y + snakeState.dir.y;
+          const hitSelf = snakeState.body.some((seg) => seg.x === nx && seg.y === ny);
+
+          if (nx < 0 || nx >= snakeState.cols || ny < 0 || ny >= snakeState.rows || hitSelf) {
+            finishGame("GAME OVER");
+            return;
+          }
+
+          snakeState.body.unshift({ x: nx, y: ny });
+          if (nx === snakeState.food.x && ny === snakeState.food.y) {
+            addScore(activeConfig.pointsPerTap || 2);
+            snakeState.food = {
+              x: Math.floor(Math.random() * snakeState.cols),
+              y: Math.floor(Math.random() * snakeState.rows),
+            };
+          } else {
+            snakeState.body.pop();
+          }
+        }
+
+        ctx.fillStyle = "#f43f5e";
+        ctx.beginPath();
+        ctx.arc(
+          snakeState.food.x * snakeState.grid + snakeState.grid / 2,
+          snakeState.food.y * snakeState.grid + snakeState.grid / 2,
+          snakeState.grid * 0.42,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        snakeState.body.forEach((seg, idx) => {
+          ctx.fillStyle = idx === 0 ? "#34d399" : activeConfig.targetColor || "#10b981";
+          ctx.fillRect(seg.x * snakeState.grid + 1, seg.y * snakeState.grid + 1, snakeState.grid - 2, snakeState.grid - 2);
+        });
+      } else if (mode === "dodger" && dodgerState) {
+        dodgerState.playerX = Math.max(
+          dodgerState.playerW / 2 + 8,
+          Math.min(canvas.width - dodgerState.playerW / 2 - 8, dodgerState.playerX + dodgerState.moveDir * (210 + speed * 22) * dt)
+        );
+        dodgerState.spawnAcc += dt;
+        if (dodgerState.spawnAcc >= Math.max(0.28, 0.9 - speed * 0.055)) {
+          dodgerState.spawnAcc = 0;
+          dodgerState.hazards.push({
+            x: 24 + Math.random() * (canvas.width - 48),
+            y: -16,
+            r: 14 + Math.random() * 10,
+            vy: 140 + speed * 28,
+          });
+        }
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(dodgerState.playerX - dodgerState.playerW / 2, dodgerState.playerY - 10, dodgerState.playerW, 20);
+
+        for (let i = dodgerState.hazards.length - 1; i >= 0; i--) {
+          const h = dodgerState.hazards[i];
+          h.y += h.vy * dt;
+          ctx.fillStyle = "#f43f5e";
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          const dx = Math.abs(h.x - dodgerState.playerX);
+          const dy = Math.abs(h.y - dodgerState.playerY);
+          if (dx < h.r + dodgerState.playerW / 2 - 4 && dy < h.r + 10) {
+            finishGame("HIT!");
+            return;
+          }
+          if (h.y > canvas.height + 30) {
+            dodgerState.hazards.splice(i, 1);
+            addScore(1);
+          }
+        }
+      } else if (mode === "collector" && collectorState) {
+        collectorState.basketX = Math.max(
+          collectorState.basketW / 2 + 8,
+          Math.min(canvas.width - collectorState.basketW / 2 - 8, collectorState.basketX + collectorState.moveDir * (230 + speed * 20) * dt)
+        );
+        collectorState.spawnAcc += dt;
+        if (collectorState.spawnAcc >= Math.max(0.32, 0.85 - speed * 0.05)) {
+          collectorState.spawnAcc = 0;
+          const isBomb = Math.random() < 0.28;
+          collectorState.items.push({
+            x: 24 + Math.random() * (canvas.width - 48),
+            y: -14,
+            r: 13,
+            vy: 130 + speed * 24,
+            isBomb,
+          });
+        }
+
+        ctx.fillStyle = activeConfig.targetColor || "#38bdf8";
+        ctx.fillRect(collectorState.basketX - collectorState.basketW / 2, collectorState.basketY - 9, collectorState.basketW, 18);
+
+        for (let i = collectorState.items.length - 1; i >= 0; i--) {
+          const it = collectorState.items[i];
+          it.y += it.vy * dt;
+          ctx.fillStyle = it.isBomb ? "#f43f5e" : "#fbbf24";
+          ctx.beginPath();
+          ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          const dx = Math.abs(it.x - collectorState.basketX);
+          const dy = Math.abs(it.y - collectorState.basketY);
+          if (dx < it.r + collectorState.basketW / 2 && dy < it.r + 10) {
+            if (it.isBomb) {
+              score = Math.max(0, score - 2);
+              document.getElementById("scoreVal").textContent = String(score);
+              playTone(210, 0.12, "sawtooth");
+            } else {
+              addScore(activeConfig.pointsPerTap || 2);
+            }
+            collectorState.items.splice(i, 1);
+            continue;
+          }
+          if (it.y > canvas.height + 25) collectorState.items.splice(i, 1);
+        }
+      }
+
+      rafId = requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      const mode = activeConfig.gameMode || "tap_reflex";
+
+      if (!running && mode !== "snake") startGame();
+
+      if (mode === "tap_reflex") {
+        const dist = Math.hypot(x - tapTarget.x, y - tapTarget.y);
+        if (dist <= tapTarget.r + 10) {
+          addScore(activeConfig.pointsPerTap || 1);
+          tapTarget.x = tapTarget.r + 20 + Math.random() * (canvas.width - 2 * tapTarget.r - 40);
+          tapTarget.y = tapTarget.r + 20 + Math.random() * (canvas.height - 2 * tapTarget.r - 40);
+        }
+      } else if (mode === "snake" && snakeState) {
+        const head = snakeState.body[0];
+        const hx = head.x * snakeState.grid + snakeState.grid / 2;
+        const hy = head.y * snakeState.grid + snakeState.grid / 2;
+        if (Math.abs(x - hx) > Math.abs(y - hy)) {
+          setSnakeDir(x > hx ? "RIGHT" : "LEFT");
+        } else {
+          setSnakeDir(y > hy ? "DOWN" : "UP");
+        }
+      } else if (mode === "dodger" && dodgerState) {
+        dodgerState.playerX = x;
+      } else if (mode === "collector" && collectorState) {
+        collectorState.basketX = x;
+      }
+    });
+
+    function setSnakeDir(dir) {
+      if (!snakeState) return;
+      const d = snakeState.dir;
+      if (dir === "UP" && d.y !== 1) snakeState.nextDir = { x: 0, y: -1 };
+      if (dir === "DOWN" && d.y !== -1) snakeState.nextDir = { x: 0, y: 1 };
+      if (dir === "LEFT" && d.x !== 1) snakeState.nextDir = { x: -1, y: 0 };
+      if (dir === "RIGHT" && d.x !== -1) snakeState.nextDir = { x: 1, y: 0 };
+    }
+
+    document.querySelectorAll("#dpadBox button").forEach((b) => {
+      b.addEventListener("pointerdown", () => {
+        const dir = b.dataset.dir;
+        if (!running) startGame();
+        if (activeConfig.gameMode === "snake") setSnakeDir(dir);
+        if (activeConfig.gameMode === "dodger" && dodgerState) {
+          dodgerState.playerX += dir === "LEFT" ? -32 : dir === "RIGHT" ? 32 : 0;
+        }
+      });
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (activeConfig.gameMode === "snake") {
+        if (e.key === "ArrowUp") setSnakeDir("UP");
+        if (e.key === "ArrowDown") setSnakeDir("DOWN");
+        if (e.key === "ArrowLeft") setSnakeDir("LEFT");
+        if (e.key === "ArrowRight") setSnakeDir("RIGHT");
+      }
+    });
+
+    function renderLudo() {
+      const track = document.getElementById("ludoTrack");
+      track.innerHTML = "";
+      for (let i = 0; i < 20; i++) {
+        const cell = document.createElement("div");
+        cell.className = "ludo-cell";
+        if (ludoState.safeTiles.includes(i)) cell.classList.add("safe");
+        if (i === 19) cell.classList.add("goal");
+        const hasP = ludoState.playerPos === i;
+        const hasB = ludoState.botPos === i;
+        if (hasP) cell.classList.add("token");
+        else if (hasB) cell.classList.add("bot");
+        cell.textContent = hasP ? "🟢" : hasB ? "🔴" : i === 19 ? "🏁" : String(i + 1);
+        track.appendChild(cell);
+      }
+      document.getElementById("ludoPosBadge").textContent = `Pos: ${ludoState.playerPos + 1} / 20`;
+    }
+
+    document.getElementById("rollDiceBtn").addEventListener("click", () => {
+      if (!running) startGame();
+      if (!ludoState || ludoState.finished) return;
+
+      const roll = Math.floor(Math.random() * 6) + 1;
+      document.getElementById("diceBox").textContent = String(roll);
+      playTone(540 + roll * 50, 0.08);
+
+      ludoState.playerPos = Math.min(19, ludoState.playerPos + roll);
+      addScore(roll * 2);
+
+      if (ludoState.playerPos === 19) {
+        ludoState.finished = true;
+        addScore(25);
+        document.getElementById("ludoLog").textContent = "🎉 অভিনন্দন! আপনি ফিনিশে পৌঁছেছেন!";
+        renderLudo();
+        finishGame("WIN");
+        return;
+      }
+
+      const botRoll = Math.floor(Math.random() * 5) + 1;
+      ludoState.botPos = Math.min(19, ludoState.botPos + botRoll);
+      document.getElementById("ludoLog").textContent = `আপনি চাললেন ${roll}, Bot চালল ${botRoll}।`;
+      renderLudo();
+
+      if (ludoState.botPos === 19) {
+        ludoState.finished = true;
+        document.getElementById("ludoLog").textContent = "Bot আগে ফিনিশে পৌঁছেছে! Start দিয়ে আবার চেষ্টা করুন।";
+        finishGame("BOT WIN");
+      }
+    });
+
+    document.getElementById("startBtn").addEventListener("click", startGame);
+    document.getElementById("nextLvlBtn").addEventListener("click", () => {
+      currentLevel = currentLevel >= TOTAL_LEVELS ? 1 : currentLevel + 1;
+      applyGameConfig(getPresetConfig(currentLevel), "lvl_" + currentLevel);
+    });
+
+    const levelGrid = document.getElementById("levelGrid");
+    for (let i = 1; i <= TOTAL_LEVELS; i++) {
+      const btn = document.createElement("button");
+      btn.className = "level-btn";
+      btn.textContent = `Lvl ${i}`;
+      btn.addEventListener("click", () => {
+        currentLevel = i;
+        openGameInDashboard(getPresetConfig(i), "lvl_" + i);
+      });
+      levelGrid.appendChild(btn);
+    }
+
+    async function loadSavedGames() {
+      const gridEl = document.getElementById("savedGamesGrid");
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/games`);
+        const data = await res.json();
+        const games = data.games || [];
+        if (!games.length) {
+          gridEl.innerHTML = `<p class="muted" style="grid-column:1/-1;">এখনো কোনো কাস্টম গেম সেভ করা হয়নি। AI Maker থেকে তৈরি করুন।</p>`;
+          return;
+        }
+        gridEl.innerHTML = "";
+        games.forEach((g) => {
+          gridEl.appendChild(renderGameTile(g, g.id));
+        });
+      } catch {
+        gridEl.innerHTML = `<p class="muted" style="grid-column:1/-1;">গেম লিস্ট লোড করা যায়নি।</p>`;
+      }
+    }
+
+    document.getElementById("generateGameBtn").addEventListener("click", async () => {
+      const promptInput = document.getElementById("aiGamePrompt");
+      const statusEl = document.getElementById("aiGameStatus");
+      const prompt = promptInput.value.trim();
+      if (!prompt) return;
+
+      statusEl.textContent = "AI গেম তৈরি ও Firestore-এ সেভ করছে...";
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/generate-game`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.game) {
+          statusEl.textContent = data.error || "গেম তৈরি করা যায়নি।";
+          return;
+        }
+        promptInput.value = "";
+        statusEl.textContent = `সেভ হয়েছে: "${data.game.title}" — Games ট্যাবে গিয়ে ক্লিক করে খেলুন!`;
+        await loadSavedGames();
+      } catch {
+        statusEl.textContent = "সার্ভারের সাথে সংযোগ করা যায়নি।";
+      }
+    });
+
+    document.getElementById("refreshGamesBtn").addEventListener("click", loadSavedGames);
+
+    function appendChat(text, sender) {
+      const box = document.getElementById("chatBox");
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById("sendChatBtn").addEventListener("click", async () => {
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      appendChat(text, "user");
+      input.value = "";
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text }),
+        });
+        const data = await res.json();
+        appendChat(data.reply || "উত্তর পাওয়া যায়নি।", "ai");
+      } catch {
+        appendChat("সার্ভারে সংযোগ করা যায়নি।", "ai");
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[m]));
+    }
+
+    loadSavedGames();
+  </script>
+</body>
+</html>
