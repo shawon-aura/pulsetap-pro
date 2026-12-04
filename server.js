@@ -30,6 +30,11 @@ if (!getApps().length) {
 
 const db = getFirestore();
 const gamesCollection = db.collection("custom_games");
+const usersCollection = db.collection("users");
+const marketplaceTasksCollection = db.collection("marketplace_tasks");
+const taskSubmissionsCollection = db.collection("task_submissions");
+const transactionsCollection = db.collection("transactions");
+const jackpotSpinsCollection = db.collection("jackpot_spins");
 
 const apiKey = (process.env.GEMINI_API_KEY || "").trim();
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
@@ -39,6 +44,14 @@ const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
 const WEB_APP_URL = (process.env.WEB_APP_URL || "https://pulsetap-pro.onrender.com/").trim();
 
 const ALLOWED_MODES = ["snake", "ludo", "dodger", "collector", "tap_reflex"];
+const WELCOME_BONUS = 50;
+
+const JACKPOT_SLOTS = [
+  { id: "spark", label: "Lucky Spark", points: 10, weight: 45 },
+  { id: "silver", label: "Silver Boost", points: 25, weight: 30 },
+  { id: "gold", label: "Gold Surge", points: 60, weight: 18 },
+  { id: "mega", label: "MEGA JACKPOT", points: 150, weight: 7 },
+];
 
 const app = express();
 app.use(cors());
@@ -142,13 +155,395 @@ function buildSmartFallbackGame(promptText) {
   );
 }
 
+function pickWeightedSlot(slots) {
+  const totalWeight = slots.reduce((sum, item) => sum + item.weight, 0);
+  let r = Math.random() * totalWeight;
+  for (const slot of slots) {
+    if (r < slot.weight) return slot;
+    r -= slot.weight;
+  }
+  return slots[0];
+}
+
+// ইউজার প্রোফাইল ইনিশিয়ালাইজ / লোড
+app.post("/api/user/init", async (req, res) => {
+  try {
+    const { userId, name, username } = req.body || {};
+    const safeId = String(userId || "").trim().slice(0, 80);
+    if (!safeId) {
+      return res.status(400).json({ error: "userId প্রয়োজন।" });
+    }
+
+    const userRef = usersCollection.doc(safeId);
+    const snap = await userRef.get();
+
+    if (!snap.exists) {
+      const newUser = {
+        userId: safeId,
+        name: String(name || "PulseTap Member").slice(0, 80),
+        username: String(username || "").slice(0, 50),
+        balance: WELCOME_BONUS,
+        tasksCreated: 0,
+        tasksCompleted: 0,
+        settings: {
+          soundEnabled: true,
+          hapticsEnabled: true,
+          autoOpenMaker: true,
+        },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      await userRef.set(newUser);
+      await transactionsCollection.add({
+        userId: safeId,
+        type: "welcome_bonus",
+        amount: WELCOME_BONUS,
+        balanceAfter: WELCOME_BONUS,
+        note: "নতুন অ্যাকাউন্ট ওয়েলকাম বোনাস",
+        createdAt: new Date().toISOString(),
+      });
+      return res.json({ user: newUser });
+    }
+
+    const existing = snap.data();
+    const updated = {
+      ...(name ? { name: String(name).slice(0, 80) } : {}),
+      ...(username !== undefined ? { username: String(username).slice(0, 50) } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    await userRef.set(updated, { merge: true });
+
+    const txSnap = await transactionsCollection
+      .where("userId", "==", safeId)
+      .limit(20)
+      .get();
+
+    const transactions = txSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+
+    return res.json({
+      user: { ...existing, ...updated },
+      transactions,
+    });
+  } catch (err) {
+    console.error("POST /api/user/init error:", err);
+    return res.status(500).json({ error: "ইউজার প্রোফাইল লোড করা যায়নি।" });
+  }
+});
+
+// ইউজার সেটিংস সেভ
+app.post("/api/user/settings", async (req, res) => {
+  try {
+    const { userId, settings } = req.body || {};
+    const safeId = String(userId || "").trim();
+    if (!safeId || !settings || typeof settings !== "object") {
+      return res.status(400).json({ error: "সঠিক তথ্য দিন।" });
+    }
+
+    const cleanSettings = {
+      soundEnabled: Boolean(settings.soundEnabled),
+      hapticsEnabled: Boolean(settings.hapticsEnabled),
+      autoOpenMaker: Boolean(settings.autoOpenMaker),
+    };
+
+    await usersCollection.doc(safeId).set(
+      {
+        settings: cleanSettings,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+
+    return res.json({ ok: true, settings: cleanSettings });
+  } catch (err) {
+    console.error("POST /api/user/settings error:", err);
+    return res.status(500).json({ error: "সেটিংস সেভ করা যায়নি।" });
+  }
+});
+
+// মার্কেটপ্লেস টাস্ক লিস্ট
+app.get("/api/marketplace/tasks", async (req, res) => {
+  try {
+    const snap = await marketplaceTasksCollection
+      .orderBy("createdAtMs", "desc")
+      .limit(50)
+      .get();
+
+    const tasks = snap.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    }));
+
+    return res.json({ tasks });
+  } catch (err) {
+    console.error("GET /api/marketplace/tasks error:", err);
+    return res.status(500).json({ error: "টাস্ক লিস্ট লোড করা যায়নি।" });
+  }
+});
+
+// ইউজার/বায়ার নতুন টাস্ক তৈরি করবে
+app.post("/api/marketplace/tasks", async (req, res) => {
+  try {
+    const { creatorId, creatorName, title, description, rewardPerTask, totalSlots } =
+      req.body || {};
+
+    const safeCreatorId = String(creatorId || "").trim();
+    const safeTitle = String(title || "").trim().slice(0, 80);
+    const safeDesc = String(description || "").trim().slice(0, 240);
+    const reward = Math.min(500, Math.max(1, Number(rewardPerTask) || 0));
+    const slots = Math.min(100, Math.max(1, Number(totalSlots) || 0));
+
+    if (!safeCreatorId || !safeTitle || !reward || !slots) {
+      return res.status(400).json({
+        error: "টাস্কের শিরোনাম, প্রতি টাস্কের রিওয়ার্ড এবং স্লট সংখ্যা সঠিকভাবে দিন।",
+      });
+    }
+
+    const totalBudget = reward * slots;
+    const creatorRef = usersCollection.doc(safeCreatorId);
+    const newTaskRef = marketplaceTasksCollection.doc();
+
+    const result = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(creatorRef);
+      if (!snap.exists) throw new Error("USER_NOT_FOUND");
+
+      const userData = snap.data();
+      const currentBalance = Number(userData?.balance) || 0;
+      if (currentBalance < totalBudget) {
+        throw new Error("INSUFFICIENT_BALANCE");
+      }
+
+      const nextBalance = currentBalance - totalBudget;
+      const nextCreatedCount = (Number(userData?.tasksCreated) || 0) + 1;
+
+      const taskDoc = {
+        id: newTaskRef.id,
+        creatorId: safeCreatorId,
+        creatorName: String(creatorName || userData?.name || "Buyer").slice(0, 60),
+        title: safeTitle,
+        description: safeDesc || "নির্দেশনা অনুযায়ী কাজটি সম্পন্ন করুন।",
+        rewardPerTask: reward,
+        totalSlots: slots,
+        remainingSlots: slots,
+        lockedBudget: totalBudget,
+        status: "active",
+        createdAtMs: Date.now(),
+        createdAt: new Date().toISOString(),
+      };
+
+      tx.set(
+        creatorRef,
+        {
+          balance: nextBalance,
+          tasksCreated: nextCreatedCount,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      tx.set(newTaskRef, taskDoc);
+      tx.set(transactionsCollection.doc(), {
+        userId: safeCreatorId,
+        type: "task_create_escrow",
+        taskId: newTaskRef.id,
+        amount: -totalBudget,
+        balanceAfter: nextBalance,
+        note: `টাস্ক তৈরি: ${safeTitle}`,
+        createdAt: new Date().toISOString(),
+      });
+
+      return { task: taskDoc, balance: nextBalance, tasksCreated: nextCreatedCount };
+    });
+
+    return res.status(201).json({ ok: true, ...result });
+  } catch (err) {
+    if (err?.message === "USER_NOT_FOUND") {
+      return res.status(404).json({ error: "ইউজার অ্যাকাউন্ট পাওয়া যায়নি।" });
+    }
+    if (err?.message === "INSUFFICIENT_BALANCE") {
+      return res.status(400).json({ error: "এই বাজেটের জন্য পর্যাপ্ত ব্যালেন্স নেই।" });
+    }
+    console.error("POST /api/marketplace/tasks error:", err);
+    return res.status(500).json({ error: "টাস্ক তৈরি করা যায়নি।" });
+  }
+});
+
+// অন্য ইউজার টাস্ক সম্পন্ন করে রিওয়ার্ড ক্লেইম করবে
+app.post("/api/marketplace/tasks/:taskId/claim", async (req, res) => {
+  try {
+    const taskId = String(req.params.taskId || "").trim();
+    const { workerId, workerName, proofText } = req.body || {};
+    const safeWorkerId = String(workerId || "").trim();
+
+    if (!taskId || !safeWorkerId) {
+      return res.status(400).json({ error: "taskId এবং workerId প্রয়োজন।" });
+    }
+
+    const taskRef = marketplaceTasksCollection.doc(taskId);
+    const workerRef = usersCollection.doc(safeWorkerId);
+    const submissionId = `${taskId}_${safeWorkerId}`;
+    const submissionRef = taskSubmissionsCollection.doc(submissionId);
+
+    const result = await db.runTransaction(async (tx) => {
+      const [taskSnap, workerSnap, subSnap] = await Promise.all([
+        tx.get(taskRef),
+        tx.get(workerRef),
+        tx.get(submissionRef),
+      ]);
+
+      if (!taskSnap.exists) throw new Error("TASK_NOT_FOUND");
+      if (!workerSnap.exists) throw new Error("WORKER_NOT_FOUND");
+      if (subSnap.exists) throw new Error("ALREADY_CLAIMED");
+
+      const taskData = taskSnap.data();
+      if (taskData.creatorId === safeWorkerId) {
+        throw new Error("SELF_CLAIM_NOT_ALLOWED");
+      }
+      if (taskData.status !== "active" || (Number(taskData.remainingSlots) || 0) <= 0) {
+        throw new Error("NO_SLOTS_LEFT");
+      }
+
+      const reward = Number(taskData.rewardPerTask) || 0;
+      const nextSlots = Number(taskData.remainingSlots) - 1;
+      const nextStatus = nextSlots <= 0 ? "completed" : "active";
+      const workerData = workerSnap.data();
+      const currentBalance = Number(workerData?.balance) || 0;
+      const nextBalance = currentBalance + reward;
+      const nextCompletedCount = (Number(workerData?.tasksCompleted) || 0) + 1;
+
+      tx.set(
+        taskRef,
+        {
+          remainingSlots: nextSlots,
+          status: nextStatus,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      tx.set(
+        workerRef,
+        {
+          balance: nextBalance,
+          tasksCompleted: nextCompletedCount,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      tx.set(submissionRef, {
+        taskId,
+        workerId: safeWorkerId,
+        workerName: String(workerName || workerData?.name || "Member").slice(0, 60),
+        proofText: String(proofText || "Completed").slice(0, 200),
+        rewardEarned: reward,
+        status: "approved",
+        createdAt: new Date().toISOString(),
+      });
+
+      tx.set(transactionsCollection.doc(), {
+        userId: safeWorkerId,
+        type: "task_reward",
+        taskId,
+        amount: reward,
+        balanceAfter: nextBalance,
+        note: `টাস্ক রিওয়ার্ড: ${taskData.title}`,
+        createdAt: new Date().toISOString(),
+      });
+
+      return {
+        rewardEarned: reward,
+        balance: nextBalance,
+        tasksCompleted: nextCompletedCount,
+        remainingSlots: nextSlots,
+        status: nextStatus,
+      };
+    });
+
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    const map = {
+      TASK_NOT_FOUND: [404, "টাস্কটি পাওয়া যায়নি।"],
+      WORKER_NOT_FOUND: [404, "ইউজার প্রোফাইল পাওয়া যায়নি।"],
+      ALREADY_CLAIMED: [400, "আপনি ইতিমধ্যে এই টাস্কটি সম্পন্ন করেছেন।"],
+      SELF_CLAIM_NOT_ALLOWED: [400, "নিজের তৈরি টাস্ক থেকে নিজে রিওয়ার্ড নেওয়া যাবে না।"],
+      NO_SLOTS_LEFT: [400, "এই টাস্কের সব স্লট শেষ হয়ে গেছে।"],
+    };
+    if (err?.message && map[err.message]) {
+      const [code, message] = map[err.message];
+      return res.status(code).json({ error: message });
+    }
+    console.error("POST /api/marketplace/tasks/:taskId/claim error:", err);
+    return res.status(500).json({ error: "টাস্ক ক্লেইম করা যায়নি।" });
+  }
+});
+
+// Jackpot Spin
+app.post("/api/jackpot/spin", async (req, res) => {
+  try {
+    const { userId } = req.body || {};
+    const safeUserId = String(userId || "").trim();
+    if (!safeUserId) {
+      return res.status(400).json({ error: "userId প্রয়োজন।" });
+    }
+
+    const userRef = usersCollection.doc(safeUserId);
+    const won = pickWeightedSlot(JACKPOT_SLOTS);
+
+    const result = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(userRef);
+      if (!snap.exists) throw new Error("USER_NOT_FOUND");
+
+      const currentBalance = Number(snap.data()?.balance) || 0;
+      const nextBalance = currentBalance + won.points;
+
+      tx.set(
+        userRef,
+        {
+          balance: nextBalance,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      tx.set(jackpotSpinsCollection.doc(), {
+        userId: safeUserId,
+        slotId: won.id,
+        label: won.label,
+        points: won.points,
+        createdAt: new Date().toISOString(),
+      });
+
+      tx.set(transactionsCollection.doc(), {
+        userId: safeUserId,
+        type: "jackpot_win",
+        amount: won.points,
+        balanceAfter: nextBalance,
+        note: `জ্যাকপট: ${won.label}`,
+        createdAt: new Date().toISOString(),
+      });
+
+      return { reward: won, balance: nextBalance };
+    });
+
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    if (err?.message === "USER_NOT_FOUND") {
+      return res.status(404).json({ error: "ইউজার প্রোফাইল পাওয়া যায়নি।" });
+    }
+    console.error("POST /api/jackpot/spin error:", err);
+    return res.status(500).json({ error: "জ্যাকপট স্পিন করা যায়নি।" });
+  }
+});
+
+// AI Game Maker
 app.post("/api/generate-game", async (req, res) => {
   const { prompt } = req.body || {};
   if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
     return res.status(400).json({ error: "গেমের একটি প্রম্পট দিন।" });
   }
 
-  const cleanPrompt = prompt.trim().slice(0, 300);
+  const cleanPrompt = prompt.trim().slice(0, 400);
 
   try {
     let safeGame;
@@ -156,7 +551,7 @@ app.post("/api/generate-game", async (req, res) => {
     if (ai) {
       const response = await ai.models.generateContent({
         model: GEMINI_MODEL,
-        contents: `You are a game designer for PulseTap Hub. Analyze the user prompt: "${cleanPrompt}".
+        contents: `You are a game designer for PulseTap Pro. Analyze the user prompt: "${cleanPrompt}".
 Pick the best gameMode from ["snake", "ludo", "dodger", "collector", "tap_reflex"].
 - Use "snake" if the user asks for snake / সাপ.
 - Use "ludo" if the user asks for ludo / লুডু / dice / board race.
@@ -215,6 +610,7 @@ Return strict JSON.`,
   }
 });
 
+// গেম লিস্ট
 app.get("/api/games", async (req, res) => {
   try {
     const snapshot = await gamesCollection
@@ -234,6 +630,7 @@ app.get("/api/games", async (req, res) => {
   }
 });
 
+// AI Chat -> রেডি-টু-ইউজ গেম প্রম্পট তৈরি
 app.post("/api/chat", async (req, res) => {
   const { message } = req.body || {};
   if (!message || typeof message !== "string" || !message.trim()) {
@@ -244,25 +641,38 @@ app.post("/api/chat", async (req, res) => {
 
   try {
     if (!ai) {
+      const promptOut = `"${cleanMsg}" এর ওপর ভিত্তি করে একটি রোমাঞ্চকর গেম তৈরি করুন যেখানে বোনাস পয়েন্ট, ধাপে ধাপে বাড়তি গতি এবং স্পষ্ট লক্ষ্য থাকবে।`;
       return res.json({
-        reply: `আপনি বলেছেন: "${cleanMsg}"। AI Maker থেকে সাপ, লুডু, ডজার বা কালেক্টর গেম তৈরি করে খেলতে পারেন!`,
+        reply: `আপনার আইডিয়া থেকে এই প্রম্পটটি তৈরি করা হয়েছে:\n\n${promptOut}`,
+        generatedPrompt: promptOut,
       });
     }
 
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
-      contents: `You are the helpful assistant inside PulseTap Hub, a Telegram mini-app featuring Snake, Ludo Board Race, Dodger, Collector, and 108 Reflex levels. Reply concisely and helpfully in Bengali unless asked otherwise. User: ${cleanMsg}`,
+      contents: `You are a game prompt architect for PulseTap Pro (modes: snake, ludo, dodger, collector, tap_reflex).
+The user says: "${cleanMsg}".
+Reply in clear Bengali:
+1) Give a short helpful note on the game idea.
+2) Then output a clean, ready-to-use game prompt that the user can send directly into AI Game Maker, including game type, theme/mood, pace, and reward/scoring rules.`,
     });
 
-    return res.json({ reply: response.text || "কোনো উত্তর পাওয়া যায়নি।" });
+    const textOut = response.text || "";
+    return res.json({
+      reply: textOut || "কোনো উত্তর পাওয়া যায়নি।",
+      generatedPrompt: textOut,
+    });
   } catch (err) {
     console.error("POST /api/chat Gemini error:", err?.message || err);
+    const fallbackPrompt = `"${cleanMsg}" অনুযায়ী একটি প্রফেশনাল গেম তৈরি করুন যেখানে স্কোর বাড়ার সাথে চ্যালেঞ্জ বাড়ে এবং বোনাস পয়েন্ট পাওয়া যায়।`;
     return res.json({
-      reply: "AI সার্ভিস সাময়িকভাবে ব্যস্ত আছে, তবে আপনি Games ও AI Maker ট্যাব থেকে সাপ, লুডু ও অন্যান্য গেম খেলতে পারবেন।",
+      reply: `AI চ্যাট সাময়িকভাবে ব্যস্ত, তবে আপনার জন্য এই প্রম্পটটি তৈরি করা হলো:\n\n${fallbackPrompt}`,
+      generatedPrompt: fallbackPrompt,
     });
   }
 });
 
+// Monetag Postback
 app.all("/api/monetag-postback", async (req, res) => {
   try {
     const payload = {
@@ -271,7 +681,6 @@ app.all("/api/monetag-postback", async (req, res) => {
       receivedAt: new Date().toISOString(),
     };
     console.log("Monetag Postback received:", payload);
-
     await db.collection("monetag_postbacks").add(payload);
     return res.status(200).send("OK");
   } catch (err) {
@@ -280,7 +689,7 @@ app.all("/api/monetag-postback", async (req, res) => {
   }
 });
 
-// Telegram Bot Webhook Endpoint
+// Telegram Webhook
 app.post("/api/telegram-webhook", async (req, res) => {
   try {
     if (!BOT_TOKEN) return res.status(200).send("OK");
@@ -291,8 +700,8 @@ app.post("/api/telegram-webhook", async (req, res) => {
     if (chatId && text) {
       const replyText =
         text === "/start"
-          ? "স্বাগতম PulseTap Pro-তে! নিচের বাটন চেপে গেম ড্যাশবোর্ড খুলুন অথবা যেকোনো গেম আইডিয়া লিখুন।"
-          : "গেম ড্যাশবোর্ড খুলতে নিচের বাটনে ক্লিক করুন:";
+          ? "স্বাগতম PulseTap Pro-তে! এখানে পাবেন মাইক্রো-টাস্ক মার্কেটপ্লেস, গেমস, AI গেম মেকার, AI চ্যাট এবং জ্যাকপট। নিচের বাটন চেপে অ্যাপ খুলুন:"
+          : "PulseTap Pro খুলতে নিচের বাটনে ক্লিক করুন:";
 
       await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
         method: "POST",
@@ -302,7 +711,7 @@ app.post("/api/telegram-webhook", async (req, res) => {
           text: replyText,
           reply_markup: {
             inline_keyboard: [
-              [{ text: "🎮 Open PulseTap Pro", web_app: { url: WEB_APP_URL } }],
+              [{ text: "🚀 Open PulseTap Pro", web_app: { url: WEB_APP_URL } }],
             ],
           },
         }),
