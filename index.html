@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PulseTap Pro — Micro-Tasks, AI Games & Jackpot</title>
+  <title>PulseTap Pro — Micro-Tasks, AI Games & Wallet</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -31,14 +31,14 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding-bottom: 84px;
+      padding-bottom: 86px;
     }
 
     .topbar {
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(9, 13, 22, 0.92);
+      background: rgba(9, 13, 22, 0.94);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
@@ -66,7 +66,7 @@
     }
 
     .brand-title {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
     }
 
@@ -75,19 +75,25 @@
       color: var(--muted);
     }
 
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
     .balance-pill {
       background: rgba(16, 185, 129, 0.14);
       border: 1px solid rgba(16, 185, 129, 0.35);
       color: #6ee7b7;
-      padding: 7px 12px;
+      padding: 6px 11px;
       border-radius: 999px;
       font-weight: 700;
-      font-size: 13px;
+      font-size: 12px;
       white-space: nowrap;
     }
 
     .container {
-      max-width: 780px;
+      max-width: 820px;
       margin: 0 auto;
       padding: 16px;
     }
@@ -123,7 +129,7 @@
 
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
       gap: 12px;
     }
 
@@ -133,7 +139,7 @@
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 12px;
-      padding: 11px 12px;
+      padding: 10px 12px;
       font-size: 14px;
       margin-bottom: 10px;
       outline: none;
@@ -144,18 +150,18 @@
     }
 
     textarea {
-      min-height: 84px;
+      min-height: 80px;
       resize: vertical;
     }
 
     .btn {
       border: none;
       border-radius: 12px;
-      padding: 11px 14px;
+      padding: 10px 14px;
       font-weight: 700;
       font-size: 13px;
       cursor: pointer;
-      transition: transform 0.12s ease, opacity 0.15s ease;
+      transition: transform 0.12s ease;
     }
 
     .btn:active {
@@ -173,6 +179,11 @@
       color: #04130d;
     }
 
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
     .btn-secondary {
       background: var(--card-2);
       color: var(--text);
@@ -180,20 +191,20 @@
     }
 
     .btn-sm {
-      padding: 7px 11px;
+      padding: 6px 10px;
       font-size: 12px;
       border-radius: 10px;
     }
 
-    .task-item {
+    .item-box {
       background: var(--card-2);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px;
+      padding: 13px;
       margin-bottom: 10px;
     }
 
-    .task-head {
+    .item-head {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
@@ -201,15 +212,30 @@
       margin-bottom: 6px;
     }
 
-    .reward-tag {
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-pending {
       background: rgba(245, 158, 11, 0.16);
       color: #fcd34d;
       border: 1px solid rgba(245, 158, 11, 0.35);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      white-space: nowrap;
+    }
+
+    .badge-approved, .badge-paid {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .badge-rejected {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
     }
 
     .meta-row {
@@ -224,7 +250,7 @@
     }
 
     .chat-box {
-      max-height: 320px;
+      max-height: 300px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -233,8 +259,8 @@
     }
 
     .msg {
-      padding: 12px;
-      border-radius: 14px;
+      padding: 11px;
+      border-radius: 13px;
       font-size: 13px;
       line-height: 1.5;
       white-space: pre-wrap;
@@ -271,7 +297,7 @@
       color: #060913;
       cursor: pointer;
       user-select: none;
-      margin: 16px auto;
+      margin: 14px auto;
     }
 
     .jackpot-box {
@@ -283,7 +309,7 @@
     }
 
     .jackpot-result {
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 800;
       margin: 14px 0;
       color: #fde047;
@@ -295,7 +321,7 @@
       align-items: center;
       padding: 10px 0;
       border-bottom: 1px solid var(--border);
-      font-size: 14px;
+      font-size: 13px;
     }
 
     .switch-row:last-child {
@@ -312,8 +338,8 @@
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      padding: 6px 4px;
+      grid-template-columns: repeat(7, 1fr);
+      padding: 6px 2px;
     }
 
     .nav-btn {
@@ -327,7 +353,7 @@
       flex-direction: column;
       align-items: center;
       gap: 2px;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 600;
     }
 
@@ -361,10 +387,13 @@
       <div class="brand-badge">PT</div>
       <div>
         <div class="brand-title">PulseTap Pro</div>
-        <div class="brand-sub" id="userSubtitle">লোড হচ্ছে...</div>
+        <div class="brand-sub" id="userSubtitle">Guest · লগইন করুন</div>
       </div>
     </div>
-    <div class="balance-pill" id="balancePill">💎 0 Pts</div>
+    <div class="top-right">
+      <div class="balance-pill" id="balancePill">💎 0 Pts</div>
+      <button class="btn btn-secondary btn-sm" id="topLogoutBtn" style="display:none;" onclick="logoutAccount()">Logout</button>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -375,10 +404,10 @@
       <div class="card">
         <div class="card-title">💼 নতুন মাইক্রো-টাস্ক তৈরি করুন (Buyer / User)</div>
         <div class="card-desc">
-          আপনার গেম খেলা, প্রম্পট দেওয়া বা যেকোনো কাজের জন্য টাস্ক তৈরি করুন। মোট বাজেট (Reward × Slots) ব্যালেন্স থেকে হোল্ড হবে এবং কাজ শেষ করলে অন্য ইউজাররা পয়েন্ট পাবে।
+          টাস্কের বাজেট (Reward × Slots) অ্যাকাউন্ট ব্যালেন্স থেকে হোল্ড হবে এবং অন্য ইউজাররা কাজ সম্পন্ন করলে পয়েন্ট পাবে।
         </div>
-        <input id="taskTitle" placeholder="টাস্কের শিরোনাম (যেমন: আমার তৈরি গেমে ৫০ স্কোর করুন)" />
-        <textarea id="taskDesc" placeholder="কাজের নির্দেশনা ও প্রমাণ (যেমন: গেম খেলে স্কোর স্ক্রিনশট বা রেজাল্ট লিখুন)"></textarea>
+        <input id="taskTitle" placeholder="টাস্কের শিরোনাম (যেমন: আমার গেমে ৫০ স্কোর করুন)" />
+        <textarea id="taskDesc" placeholder="কাজের নির্দেশনা ও প্রমাণ বিবরণ"></textarea>
         <div class="grid-2">
           <input id="taskReward" type="number" min="1" max="500" placeholder="প্রতি টাস্ক রিওয়ার্ড (যেমন: 10)" />
           <input id="taskSlots" type="number" min="1" max="100" placeholder="মোট স্লট সংখ্যা (যেমন: 3)" />
@@ -388,7 +417,6 @@
 
       <div class="card">
         <div class="card-title">📋 উপলব্ধ মাইক্রো-টাস্কসমূহ</div>
-        <div class="card-desc">অন্য ইউজার বা বায়ারদের টাস্ক সম্পন্ন করে পয়েন্ট আয় করুন।</div>
         <div id="tasksList">লোড হচ্ছে...</div>
       </div>
     </section>
@@ -415,7 +443,6 @@
 
       <div class="card">
         <div class="card-title">🎮 গেম ড্যাশবোর্ড</div>
-        <div class="card-desc">বিল্ট-ইন ও AI দিয়ে তৈরি কাস্টম গেমগুলো এখান থেকে খেলুন।</div>
         <div id="gamesList">লোড হচ্ছে...</div>
       </div>
     </section>
@@ -424,32 +451,26 @@
     <section class="section" id="tab-maker">
       <div class="card">
         <div class="card-title">🛠️ AI Game Maker</div>
-        <div class="card-desc">
-          প্রম্পট লিখুন (অথবা AI Chat থেকে পাঠানো প্রম্পট ব্যবহার করুন) এবং নতুন গেম তৈরি করুন।
-        </div>
-        <textarea id="makerPrompt" placeholder="যেমন: নিয়ন থিমের সাপ গেম যেখানে দ্রুত গতিতে পয়েন্ট বাড়ে এবং বোনাস টাইম থাকে..."></textarea>
+        <div class="card-desc">প্রম্পট লিখুন অথবা AI Chat থেকে পাঠানো প্রম্পট দিয়ে নতুন গেম তৈরি করুন।</div>
+        <textarea id="makerPrompt" placeholder="যেমন: নিয়ন থিমের সাপ গেম বা লুডু ডাইস স্প্রিন্ট..."></textarea>
         <button class="btn btn-primary" onclick="generateGameFromMaker()">⚡ গেম তৈরি করুন</button>
         <div id="makerResult" style="margin-top:12px;"></div>
       </div>
     </section>
 
-    <!-- 4. AI CHAT (PROMPT BUILDER -> SEND TO AI MAKER) -->
+    <!-- 4. AI CHAT -->
     <section class="section" id="tab-chat">
       <div class="card">
         <div class="card-title">🤖 AI Prompt Architect Chat</div>
-        <div class="card-desc">
-          আপনি কী ধরনের গেম চান তা সাধারণভাবে বলুন—AI একটি সুন্দর গেম প্রম্পট বানিয়ে দেবে, যেটা এক ক্লিকে AI Maker-এ পাঠাতে পারবেন।
-        </div>
+        <div class="card-desc">গেমের আইডিয়া বলুন—AI প্রম্পট বানিয়ে দেবে, যা এক ক্লিকে AI Maker-এ যাবে।</div>
         <div class="chat-box" id="chatBox">
-          <div class="msg ai">স্বাগতম! আপনি কেমন গেম খেলতে বা বানাতে চান তা লিখুন। আমি আপনার জন্য একটি পূর্ণাঙ্গ গেম প্রম্পট তৈরি করে দেব।</div>
+          <div class="msg ai">স্বাগতম! আপনি কেমন গেম তৈরি করতে চান তা বলুন, আমি প্রম্পট বানিয়ে দেব।</div>
         </div>
         <div id="lastPromptAction" style="display:none; margin-bottom:10px;">
-          <button class="btn btn-success btn-sm" onclick="sendGeneratedPromptToMaker()">
-            ✨ Send to AI Maker
-          </button>
+          <button class="btn btn-success btn-sm" onclick="sendGeneratedPromptToMaker()">✨ Send to AI Maker</button>
         </div>
         <div style="display:flex; gap:8px;">
-          <input id="chatInput" style="margin-bottom:0;" placeholder="যেমন: লুডু ডাইস বা বাধা এড়ানোর গেম আইডিয়া দিন..." />
+          <input id="chatInput" style="margin-bottom:0;" placeholder="গেমের ধারণা লিখুন..." />
           <button class="btn btn-primary" style="width:auto; padding:0 16px;" onclick="sendChatMessage()">পাঠান</button>
         </div>
       </div>
@@ -465,42 +486,147 @@
       </div>
     </section>
 
-    <!-- 6. PROFILE & SETTINGS -->
+    <!-- 6. ACCOUNT, WALLET (USD / BTC / INTL) & SETTINGS -->
     <section class="section" id="tab-profile">
-      <div class="card">
-        <div class="card-title">👤 অ্যাকাউন্ট ও প্রোফাইল</div>
-        <div id="profileInfo" class="card-desc" style="margin-bottom:8px;">লোড হচ্ছে...</div>
-        <div class="grid-2" style="margin-top:10px;">
-          <div class="task-item" style="margin-bottom:0;">
-            <div style="font-size:12px; color:var(--muted);">বানানো টাস্ক</div>
-            <div style="font-size:18px; font-weight:800;" id="statCreated">0</div>
+      <div class="card" id="authCard">
+        <div class="card-title">🔐 Login / Sign Up / Register</div>
+        <div class="card-desc">User বা Buyer হিসেবে আলাদা অ্যাকাউন্ট তৈরি করুন অথবা লগইন করুন।</div>
+
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <button class="btn btn-primary btn-sm" id="btnModeLogin" onclick="setAuthMode('login')">Login</button>
+          <button class="btn btn-secondary btn-sm" id="btnModeRegister" onclick="setAuthMode('register')">Sign Up / Register</button>
+        </div>
+
+        <div id="registerFields" style="display:none;">
+          <input id="authName" placeholder="পূর্ণ নাম" />
+          <select id="authRole">
+            <option value="user">User Account (টাস্ক করা ও আয়)</option>
+            <option value="buyer">Buyer Account (টাস্ক তৈরি ও হায়ার)</option>
+          </select>
+        </div>
+
+        <input id="authEmail" type="email" placeholder="ইমেইল অ্যাড্রেস" />
+        <input id="authPassword" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" />
+        <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Login</button>
+      </div>
+
+      <div id="loggedInArea" style="display:none;">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div class="card-title" style="margin-bottom:0;">👤 প্রোফাইল ও অ্যাকাউন্ট</div>
+            <button class="btn btn-secondary btn-sm" onclick="logoutAccount()">Logout</button>
           </div>
-          <div class="task-item" style="margin-bottom:0;">
-            <div style="font-size:12px; color:var(--muted);">সম্পন্ন করা টাস্ক</div>
-            <div style="font-size:18px; font-weight:800;" id="statCompleted">0</div>
+          <div id="profileInfo" class="card-desc" style="margin-bottom:8px;"></div>
+          <div class="grid-2">
+            <div class="item-box" style="margin-bottom:0;">
+              <div style="font-size:12px; color:var(--muted);">বানানো টাস্ক</div>
+              <div style="font-size:18px; font-weight:800;" id="statCreated">0</div>
+            </div>
+            <div class="item-box" style="margin-bottom:0;">
+              <div style="font-size:12px; color:var(--muted);">সম্পন্ন করা টাস্ক</div>
+              <div style="font-size:18px; font-weight:800;" id="statCompleted">0</div>
+            </div>
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-title">🌍 International Deposit (Pending Approval) & Withdraw</div>
+          <div class="card-desc">
+            USD, Bitcoin (BTC), USDT বা অন্যান্য ইন্টারন্যাশনাল মেথডে ডিপোজিট রিকোয়েস্ট দিলে তা <strong>Pending</strong> অবস্থায় থাকবে; অ্যাডমিন অনুমোদন করলে ব্যালেন্সে যোগ হবে।
+          </div>
+          <div class="grid-2">
+            <div class="item-box" style="margin-bottom:0;">
+              <div style="font-weight:700; margin-bottom:8px;">➕ Deposit Request</div>
+              <input id="depAmount" type="number" min="1" step="any" placeholder="অ্যামাউন্ট (যেমন: 25 বা 0.001)" />
+              <select id="depCurrency">
+                <option value="USD">USD ($)</option>
+                <option value="BTC">Bitcoin (BTC)</option>
+                <option value="USDT">USDT</option>
+                <option value="EUR">EUR (€)</option>
+              </select>
+              <select id="depMethod">
+                <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
+                <option value="USD Card / Stripe">USD Card / Stripe</option>
+                <option value="PayPal">PayPal</option>
+                <option value="USDT (TRC20/ERC20)">USDT (TRC20/ERC20)</option>
+                <option value="International Wire / Wise">International Wire / Wise</option>
+              </select>
+              <input id="depRef" placeholder="TxID / Payment Ref / Sender Wallet" />
+              <button class="btn btn-success" style="width:100%;" onclick="submitDepositRequest()">Submit Pending Deposit</button>
+            </div>
+
+            <div class="item-box" style="margin-bottom:0;">
+              <div style="font-weight:700; margin-bottom:8px;">➖ Withdraw Request</div>
+              <input id="wdAmount" type="number" min="1" step="any" placeholder="অ্যামাউন্ট" />
+              <select id="wdCurrency">
+                <option value="USD">USD ($)</option>
+                <option value="BTC">Bitcoin (BTC)</option>
+                <option value="USDT">USDT</option>
+                <option value="EUR">EUR (€)</option>
+              </select>
+              <select id="wdMethod">
+                <option value="Bitcoin (BTC)">Bitcoin (BTC)</option>
+                <option value="PayPal">PayPal</option>
+                <option value="USDT (TRC20/ERC20)">USDT (TRC20/ERC20)</option>
+                <option value="USD Card / Stripe">USD Card / Stripe</option>
+                <option value="International Wire / Wise">International Wire / Wise</option>
+              </select>
+              <input id="wdDest" placeholder="BTC Wallet / PayPal Email / Receiving Info" />
+              <button class="btn btn-secondary" style="width:100%;" onclick="submitWithdrawRequest()">Request Withdraw</button>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div style="font-size:13px; font-weight:700; margin-bottom:6px;">আমার ডিপোজিট ও উইথড্র স্ট্যাটাস</div>
+            <div id="myWalletRequests" style="font-size:12px; color:var(--muted);">কোনো রিকোয়েস্ট নেই।</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">⚙️ সেটিংস</div>
+          <div class="switch-row">
+            <span>সাউন্ড ইফেক্ট</span>
+            <input type="checkbox" id="optSound" style="width:auto; margin:0;" onchange="saveUserSettings()" />
+          </div>
+          <div class="switch-row">
+            <span>টেলিগ্রাম হ্যাপটিক ভাইব্রেশন</span>
+            <input type="checkbox" id="optHaptics" style="width:auto; margin:0;" onchange="saveUserSettings()" />
+          </div>
+          <div class="switch-row">
+            <span>AI Chat থেকে প্রম্পট পাঠালে অটো AI Maker-এ যাওয়া</span>
+            <input type="checkbox" id="optAutoMaker" style="width:auto; margin:0;" onchange="saveUserSettings()" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📜 সাম্প্রতিক লেনদেন</div>
+          <div id="txList" style="font-size:13px; color:var(--muted);">কোনো লেনদেন নেই।</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. SEPARATE ADMIN DASHBOARD -->
+    <section class="section" id="tab-admin">
+      <div class="card">
+        <div class="card-title">🛡️ Admin Dashboard</div>
+        <div class="card-desc">Pending Deposits ও Pending Withdrawals অনুমোদন বা রিজেক্ট করুন এবং ইউজার/বায়ার তালিকা দেখুন।</div>
+        <div id="adminStats" class="grid-2" style="margin-bottom:12px;"></div>
+        <button class="btn btn-secondary btn-sm" onclick="loadAdminDashboard()">↻ Refresh Admin Data</button>
       </div>
 
       <div class="card">
-        <div class="card-title">⚙️ সেটিংস</div>
-        <div class="switch-row">
-          <span>সাউন্ড ইফেক্ট</span>
-          <input type="checkbox" id="optSound" style="width:auto; margin:0;" onchange="saveUserSettings()" />
-        </div>
-        <div class="switch-row">
-          <span>টেলিগ্রাম হ্যাপটিক ভাইব্রেশন</span>
-          <input type="checkbox" id="optHaptics" style="width:auto; margin:0;" onchange="saveUserSettings()" />
-        </div>
-        <div class="switch-row">
-          <span>AI Chat থেকে প্রম্পট পাঠালে অটো AI Maker-এ যাওয়া</span>
-          <input type="checkbox" id="optAutoMaker" style="width:auto; margin:0;" onchange="saveUserSettings()" />
-        </div>
+        <div class="card-title">⏳ Pending & Recent Deposits</div>
+        <div id="adminDepositsList">লোড হচ্ছে...</div>
       </div>
 
       <div class="card">
-        <div class="card-title">📜 সাম্প্রতিক লেনদেন</div>
-        <div id="txList" style="font-size:13px; color:var(--muted);">কোনো লেনদেন নেই।</div>
+        <div class="card-title">💸 Pending & Recent Withdrawals</div>
+        <div id="adminWithdrawalsList">লোড হচ্ছে...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">👥 Users & Buyers</div>
+        <div id="adminUsersList">লোড হচ্ছে...</div>
       </div>
     </section>
   </div>
@@ -522,7 +648,10 @@
       <span>🎰</span><span>Jackpot</span>
     </button>
     <button class="nav-btn" data-tab="profile" onclick="switchTab('profile', this)">
-      <span>👤</span><span>Profile</span>
+      <span>👤</span><span>Account</span>
+    </button>
+    <button class="nav-btn" id="adminNavBtn" data-tab="admin" style="display:none;" onclick="switchTab('admin', this)">
+      <span>🛡️</span><span>Admin</span>
     </button>
   </nav>
 
@@ -533,21 +662,17 @@
       tg.expand();
     }
 
-    function getOrCreateLocalUserId() {
-      const tgUser = tg?.initDataUnsafe?.user;
-      if (tgUser?.id) return String(tgUser.id);
-      let saved = localStorage.getItem("pulsetap_demo_uid");
-      if (!saved) {
-        saved = "user_" + Math.random().toString(36).slice(2, 10);
-        localStorage.setItem("pulsetap_demo_uid", saved);
-      }
-      return saved;
-    }
+    let authToken = localStorage.getItem("pulsetap_auth_token") || "";
+    let authMode = "login";
+    let latestGeneratedPrompt = "";
+    let gameInterval = null;
+    let gameScoreVal = 0;
 
     const currentUser = {
-      userId: getOrCreateLocalUserId(),
-      name: tg?.initDataUnsafe?.user?.first_name || "PulseTap Member",
-      username: tg?.initDataUnsafe?.user?.username || "",
+      userId: "",
+      name: "",
+      email: "",
+      role: "guest",
       balance: 0,
       tasksCreated: 0,
       tasksCompleted: 0,
@@ -558,9 +683,11 @@
       },
     };
 
-    let latestGeneratedPrompt = "";
-    let gameInterval = null;
-    let gameScoreVal = 0;
+    function authHeaders() {
+      return authToken
+        ? { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` }
+        : { "Content-Type": "application/json" };
+    }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -569,7 +696,7 @@
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => {
         el.style.display = "none";
-      }, 2800);
+      }, 3000);
     }
 
     function haptic(type = "light") {
@@ -601,6 +728,10 @@
     }
 
     function switchTab(tabName, btnEl = null) {
+      if (tabName === "admin" && currentUser.role !== "admin") {
+        return showToast("শুধুমাত্র Admin অ্যাকাউন্ট থেকে Admin Dashboard খোলা যাবে");
+      }
+
       document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
       document.getElementById(`tab-${tabName}`)?.classList.add("active");
 
@@ -613,121 +744,377 @@
 
       if (tabName === "tasks") loadMarketplaceTasks();
       if (tabName === "games") loadGames();
-      if (tabName === "profile") initUser();
+      if (tabName === "profile") loadMe();
+      if (tabName === "admin") loadAdminDashboard();
     }
 
-    async function initUser() {
-      try {
-        const res = await fetch("/api/user/init", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: currentUser.userId,
-            name: currentUser.name,
-            username: currentUser.username,
-          }),
-        });
-        const data = await res.json();
-        if (!data.user) return;
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.getElementById("registerFields").style.display = mode === "register" ? "block" : "none";
+      document.getElementById("authSubmitBtn").textContent = mode === "register" ? "Sign Up / Register" : "Login";
+    }
 
-        Object.assign(currentUser, data.user, {
-          settings: {
-            soundEnabled: data.user.settings?.soundEnabled ?? true,
-            hapticsEnabled: data.user.settings?.hapticsEnabled ?? true,
-            autoOpenMaker: data.user.settings?.autoOpenMaker ?? true,
-          },
-        });
+    function applyLoggedInState(user, transactions = [], deposits = [], withdrawals = []) {
+      Object.assign(currentUser, user, {
+        settings: {
+          soundEnabled: user.settings?.soundEnabled ?? true,
+          hapticsEnabled: user.settings?.hapticsEnabled ?? true,
+          autoOpenMaker: user.settings?.autoOpenMaker ?? true,
+        },
+      });
 
-        updateBalanceUI(currentUser.balance);
-        document.getElementById("userSubtitle").textContent = `${currentUser.name} · @${currentUser.username || currentUser.userId}`;
-        document.getElementById("profileInfo").innerHTML = `
-          <strong>নাম:</strong> ${escapeHtml(currentUser.name)}<br/>
-          <strong>আইডি:</strong> ${escapeHtml(currentUser.userId)}<br/>
-          <strong>ব্যালেন্স:</strong> ${currentUser.balance} Pts
-        `;
-        document.getElementById("statCreated").textContent = currentUser.tasksCreated || 0;
-        document.getElementById("statCompleted").textContent = currentUser.tasksCompleted || 0;
+      updateBalanceUI(currentUser.balance);
+      document.getElementById("userSubtitle").textContent = `${user.name} · ${String(user.role).toUpperCase()}`;
+      document.getElementById("topLogoutBtn").style.display = "inline-block";
+      document.getElementById("authCard").style.display = "none";
+      document.getElementById("loggedInArea").style.display = "block";
+      document.getElementById("adminNavBtn").style.display = user.role === "admin" ? "flex" : "none";
 
-        document.getElementById("optSound").checked = currentUser.settings.soundEnabled;
-        document.getElementById("optHaptics").checked = currentUser.settings.hapticsEnabled;
-        document.getElementById("optAutoMaker").checked = currentUser.settings.autoOpenMaker;
+      document.getElementById("profileInfo").innerHTML = `
+        <strong>নাম:</strong> ${escapeHtml(user.name)}<br/>
+        <strong>ইমেইল:</strong> ${escapeHtml(user.email || "")}<br/>
+        <strong>অ্যাকাউন্ট ধরন:</strong> ${escapeHtml(String(user.role || "user").toUpperCase())}<br/>
+        <strong>ব্যালেন্স:</strong> ${user.balance} Pts
+      `;
+      document.getElementById("statCreated").textContent = user.tasksCreated || 0;
+      document.getElementById("statCompleted").textContent = user.tasksCompleted || 0;
 
-        const txList = document.getElementById("txList");
-        if (Array.isArray(data.transactions) && data.transactions.length) {
-          txList.innerHTML = data.transactions
-            .map((t) => {
-              const sign = Number(t.amount) >= 0 ? "+" : "";
-              return `<div class="switch-row">
-                <span>${escapeHtml(t.note || t.type)}</span>
-                <strong style="color:${Number(t.amount) >= 0 ? "#6ee7b7" : "#fca5a5"}">${sign}${t.amount} Pts</strong>
-              </div>`;
-            })
-            .join("");
-        } else {
-          txList.textContent = "কোনো লেনদেন নেই।";
-        }
-      } catch (err) {
-        console.error(err);
+      document.getElementById("optSound").checked = currentUser.settings.soundEnabled;
+      document.getElementById("optHaptics").checked = currentUser.settings.hapticsEnabled;
+      document.getElementById("optAutoMaker").checked = currentUser.settings.autoOpenMaker;
+
+      const txEl = document.getElementById("txList");
+      if (transactions.length) {
+        txEl.innerHTML = transactions
+          .map((t) => {
+            const sign = Number(t.amount) >= 0 ? "+" : "";
+            return `<div class="switch-row">
+              <span>${escapeHtml(t.note || t.type)}</span>
+              <strong style="color:${Number(t.amount) >= 0 ? "#6ee7b7" : "#fca5a5"}">${sign}${t.amount} Pts</strong>
+            </div>`;
+          })
+          .join("");
+      } else {
+        txEl.textContent = "কোনো লেনদেন নেই।";
+      }
+
+      const reqEl = document.getElementById("myWalletRequests");
+      const combinedReqs = [
+        ...deposits.map((d) => ({ kind: "Deposit", ...d })),
+        ...withdrawals.map((w) => ({ kind: "Withdraw", ...w })),
+      ].sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+
+      if (combinedReqs.length) {
+        reqEl.innerHTML = combinedReqs
+          .map(
+            (r) => `
+          <div class="switch-row">
+            <span><strong>${r.kind}:</strong> ${r.amount} ${escapeHtml(r.currency)} (${escapeHtml(r.method)})</span>
+            <span class="badge badge-${escapeHtml(r.status)}">${escapeHtml(String(r.status).toUpperCase())}</span>
+          </div>
+        `
+          )
+          .join("");
+      } else {
+        reqEl.textContent = "কোনো ডিপোজিট বা উইথড্র রিকোয়েস্ট নেই।";
       }
     }
 
+    function applyLoggedOutState() {
+      currentUser.userId = "";
+      currentUser.role = "guest";
+      updateBalanceUI(0);
+      document.getElementById("userSubtitle").textContent = "Guest · লগইন করুন";
+      document.getElementById("topLogoutBtn").style.display = "none";
+      document.getElementById("authCard").style.display = "block";
+      document.getElementById("loggedInArea").style.display = "none";
+      document.getElementById("adminNavBtn").style.display = "none";
+      if (document.getElementById("tab-admin").classList.contains("active")) {
+        switchTab("tasks", null);
+      }
+    }
+
+    async function submitAuth() {
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+
+      const body =
+        authMode === "register"
+          ? {
+              name: document.getElementById("authName").value.trim(),
+              role: document.getElementById("authRole").value,
+              email,
+              password,
+            }
+          : { email, password };
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.error || "অথেনটিকেশন ব্যর্থ");
+
+        authToken = data.token;
+        localStorage.setItem("pulsetap_auth_token", authToken);
+        document.getElementById("authPassword").value = "";
+        showToast(authMode === "register" ? "অ্যাকাউন্ট তৈরি হয়েছে!" : "লগইন সফল হয়েছে!");
+        await loadMe();
+        loadMarketplaceTasks();
+      } catch (_) {
+        showToast("সার্ভারে সংযোগ করা যায়নি");
+      }
+    }
+
+    async function logoutAccount() {
+      if (authToken) {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: authHeaders(),
+        }).catch(() => {});
+      }
+      authToken = "";
+      localStorage.removeItem("pulsetap_auth_token");
+      applyLoggedOutState();
+      loadMarketplaceTasks();
+      showToast("লগআউট সম্পন্ন হয়েছে");
+    }
+
+    async function loadMe() {
+      if (!authToken) {
+        applyLoggedOutState();
+        return;
+      }
+      try {
+        const res = await fetch("/api/auth/me", { headers: authHeaders() });
+        if (!res.ok) {
+          authToken = "";
+          localStorage.removeItem("pulsetap_auth_token");
+          applyLoggedOutState();
+          return;
+        }
+        const data = await res.json();
+        applyLoggedInState(data.user, data.transactions || [], data.deposits || [], data.withdrawals || []);
+      } catch (_) {}
+    }
+
     async function saveUserSettings() {
-      currentUser.settings = {
+      if (!authToken) return;
+      const settings = {
         soundEnabled: document.getElementById("optSound").checked,
         hapticsEnabled: document.getElementById("optHaptics").checked,
         autoOpenMaker: document.getElementById("optAutoMaker").checked,
       };
-      try {
-        await fetch("/api/user/settings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: currentUser.userId,
-            settings: currentUser.settings,
-          }),
-        });
+      const res = await fetch("/api/user/settings", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ settings }),
+      });
+      if (res.ok) {
+        currentUser.settings = settings;
         showToast("সেটিংস সেভ হয়েছে");
+      }
+    }
+
+    async function submitDepositRequest() {
+      if (!authToken) {
+        switchTab("profile", null);
+        return showToast("ডিপোজিট করতে আগে লগইন করুন");
+      }
+      const amount = Number(document.getElementById("depAmount").value);
+      const currency = document.getElementById("depCurrency").value;
+      const method = document.getElementById("depMethod").value;
+      const paymentRef = document.getElementById("depRef").value.trim();
+
+      const res = await fetch("/api/wallet/deposit/request", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ amount, currency, method, paymentRef }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "ডিপোজিট রিকোয়েস্ট ব্যর্থ");
+
+      document.getElementById("depAmount").value = "";
+      document.getElementById("depRef").value = "";
+      showToast(data.message || "ডিপোজিট Pending অবস্থায় জমা হয়েছে");
+      loadMe();
+    }
+
+    async function submitWithdrawRequest() {
+      if (!authToken) {
+        switchTab("profile", null);
+        return showToast("উইথড্র করতে আগে লগইন করুন");
+      }
+      const amount = Number(document.getElementById("wdAmount").value);
+      const currency = document.getElementById("wdCurrency").value;
+      const method = document.getElementById("wdMethod").value;
+      const destination = document.getElementById("wdDest").value.trim();
+
+      const res = await fetch("/api/wallet/withdraw", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ amount, currency, method, destination }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "উইথড্র ব্যর্থ");
+
+      updateBalanceUI(data.balance);
+      document.getElementById("wdAmount").value = "";
+      document.getElementById("wdDest").value = "";
+      showToast("উইথড্র রিকোয়েস্ট Pending হিসেবে জমা হয়েছে");
+      loadMe();
+    }
+
+    async function loadAdminDashboard() {
+      if (!authToken || currentUser.role !== "admin") return;
+      try {
+        const res = await fetch("/api/admin/overview", { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.error || "Admin ডেটা লোড করা যায়নি");
+
+        document.getElementById("adminStats").innerHTML = `
+          <div class="item-box" style="margin-bottom:0;">
+            <div style="font-size:12px; color:var(--muted);">Pending Deposits</div>
+            <div style="font-size:18px; font-weight:800; color:#fcd34d;">${data.stats.pendingDeposits}</div>
+          </div>
+          <div class="item-box" style="margin-bottom:0;">
+            <div style="font-size:12px; color:var(--muted);">Pending Withdrawals</div>
+            <div style="font-size:18px; font-weight:800; color:#fca5a5;">${data.stats.pendingWithdrawals}</div>
+          </div>
+          <div class="item-box" style="margin-bottom:0;">
+            <div style="font-size:12px; color:var(--muted);">Total Accounts</div>
+            <div style="font-size:18px; font-weight:800;">${data.stats.totalUsers}</div>
+          </div>
+          <div class="item-box" style="margin-bottom:0;">
+            <div style="font-size:12px; color:var(--muted);">Buyers</div>
+            <div style="font-size:18px; font-weight:800;">${data.stats.totalBuyers}</div>
+          </div>
+        `;
+
+        const depList = document.getElementById("adminDepositsList");
+        depList.innerHTML = data.deposits.length
+          ? data.deposits
+              .map(
+                (d) => `
+              <div class="item-box">
+                <div class="item-head">
+                  <div>
+                    <strong>${escapeHtml(d.userName)}</strong> (${escapeHtml(d.userEmail)}) · <strong>${d.amount} ${escapeHtml(d.currency)}</strong>
+                    <div style="font-size:12px; color:var(--muted);">মেথড: ${escapeHtml(d.method)} · Ref: ${escapeHtml(d.paymentRef)}</div>
+                  </div>
+                  <span class="badge badge-${escapeHtml(d.status)}">${escapeHtml(String(d.status).toUpperCase())}</span>
+                </div>
+                ${
+                  d.status === "pending"
+                    ? `<div style="display:flex; gap:8px; margin-top:8px;">
+                        <button class="btn btn-success btn-sm" onclick="reviewDeposit('${d.id}', 'approve', ${Number(d.amount) || 0})">Approve (+${Number(d.amount) || 0} Pts)</button>
+                        <button class="btn btn-danger btn-sm" onclick="reviewDeposit('${d.id}', 'reject', 0)">Reject</button>
+                      </div>`
+                    : ""
+                }
+              </div>
+            `
+              )
+              .join("")
+          : `<div class="card-desc">কোনো ডিপোজিট নেই।</div>`;
+
+        const wdList = document.getElementById("adminWithdrawalsList");
+        wdList.innerHTML = data.withdrawals.length
+          ? data.withdrawals
+              .map(
+                (w) => `
+              <div class="item-box">
+                <div class="item-head">
+                  <div>
+                    <strong>${escapeHtml(w.userName)}</strong> (${escapeHtml(w.userEmail)}) · <strong>${w.amount} ${escapeHtml(w.currency)}</strong>
+                    <div style="font-size:12px; color:var(--muted);">মেথড: ${escapeHtml(w.method)} · To: ${escapeHtml(w.destination)}</div>
+                  </div>
+                  <span class="badge badge-${escapeHtml(w.status)}">${escapeHtml(String(w.status).toUpperCase())}</span>
+                </div>
+                ${
+                  w.status === "pending"
+                    ? `<div style="display:flex; gap:8px; margin-top:8px;">
+                        <button class="btn btn-success btn-sm" onclick="reviewWithdrawal('${w.id}', 'approve')">Mark Paid</button>
+                        <button class="btn btn-danger btn-sm" onclick="reviewWithdrawal('${w.id}', 'reject')">Reject & Refund</button>
+                      </div>`
+                    : ""
+                }
+              </div>
+            `
+              )
+              .join("")
+          : `<div class="card-desc">কোনো উইথড্র রিকোয়েস্ট নেই।</div>`;
+
+        const usersList = document.getElementById("adminUsersList");
+        usersList.innerHTML = data.users
+          .map(
+            (u) => `
+          <div class="switch-row">
+            <span><strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.email)}) · <em>${escapeHtml(String(u.role || "user").toUpperCase())}</em></span>
+            <strong>${u.balance || 0} Pts</strong>
+          </div>
+        `
+          )
+          .join("");
       } catch (_) {}
     }
 
+    async function reviewDeposit(depositId, action, creditAmount) {
+      const res = await fetch(`/api/admin/deposits/${encodeURIComponent(depositId)}/review`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ action, creditAmount }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "রিভিউ ব্যর্থ");
+      showToast(action === "approve" ? "ডিপোজিট অনুমোদিত হয়েছে!" : "ডিপোজিট রিজেক্ট করা হয়েছে");
+      loadAdminDashboard();
+      loadMe();
+    }
+
+    async function reviewWithdrawal(withdrawalId, action) {
+      const res = await fetch(`/api/admin/withdrawals/${encodeURIComponent(withdrawalId)}/review`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "রিভিউ ব্যর্থ");
+      showToast(action === "approve" ? "উইথড্র Paid মার্ক করা হয়েছে" : "উইথড্র রিজেক্ট ও ব্যালেন্স ফেরত দেওয়া হয়েছে");
+      loadAdminDashboard();
+      loadMe();
+    }
+
     async function createMarketplaceTask() {
+      if (!authToken) {
+        switchTab("profile", null);
+        return showToast("টাস্ক তৈরি করতে আগে লগইন করুন");
+      }
       const title = document.getElementById("taskTitle").value.trim();
       const description = document.getElementById("taskDesc").value.trim();
       const rewardPerTask = Number(document.getElementById("taskReward").value);
       const totalSlots = Number(document.getElementById("taskSlots").value);
 
-      if (!title || !rewardPerTask || !totalSlots) {
-        return showToast("শিরোনাম, রিওয়ার্ড এবং স্লট সংখ্যা দিন");
-      }
+      const res = await fetch("/api/marketplace/tasks", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ title, description, rewardPerTask, totalSlots }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "টাস্ক তৈরি করা যায়নি");
 
-      try {
-        const res = await fetch("/api/marketplace/tasks", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            creatorId: currentUser.userId,
-            creatorName: currentUser.name,
-            title,
-            description,
-            rewardPerTask,
-            totalSlots,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) return showToast(data.error || "টাস্ক তৈরি করা যায়নি");
-
-        updateBalanceUI(data.balance);
-        document.getElementById("taskTitle").value = "";
-        document.getElementById("taskDesc").value = "";
-        document.getElementById("taskReward").value = "";
-        document.getElementById("taskSlots").value = "";
-        playBeep(780, 0.09);
-        haptic("medium");
-        showToast("টাস্ক সফলভাবে তৈরি হয়েছে!");
-        loadMarketplaceTasks();
-      } catch (err) {
-        showToast("নেটওয়ার্ক ত্রুটি");
-      }
+      updateBalanceUI(data.balance);
+      document.getElementById("taskTitle").value = "";
+      document.getElementById("taskDesc").value = "";
+      document.getElementById("taskReward").value = "";
+      document.getElementById("taskSlots").value = "";
+      playBeep(780, 0.08);
+      haptic("medium");
+      showToast("টাস্ক তৈরি হয়েছে!");
+      loadMarketplaceTasks();
     }
 
     async function loadMarketplaceTasks() {
@@ -738,65 +1125,61 @@
         const tasks = data.tasks || [];
 
         if (!tasks.length) {
-          listEl.innerHTML = `<div class="card-desc">এখনো কোনো টাস্ক নেই। উপরে প্রথম টাস্কটি তৈরি করুন!</div>`;
+          listEl.innerHTML = `<div class="card-desc">এখনো কোনো টাস্ক নেই।</div>`;
           return;
         }
 
         listEl.innerHTML = tasks
           .map((t) => {
-            const isOwner = t.creatorId === currentUser.userId;
-            const isAvailable = t.status === "active" && Number(t.remainingSlots) > 0 && !isOwner;
+            const isOwner = currentUser.userId && t.creatorId === currentUser.userId;
+            const canClaim = t.status === "active" && Number(t.remainingSlots) > 0 && !isOwner;
             return `
-              <div class="task-item">
-                <div class="task-head">
+              <div class="item-box">
+                <div class="item-head">
                   <div>
                     <div style="font-weight:700; font-size:14px;">${escapeHtml(t.title)}</div>
                     <div style="font-size:12px; color:var(--muted); margin-top:3px;">${escapeHtml(t.description || "")}</div>
                   </div>
-                  <div class="reward-tag">+${t.rewardPerTask} Pts</div>
+                  <span class="badge badge-pending">+${t.rewardPerTask} Pts</span>
                 </div>
                 <div class="meta-row">
-                  <span>বায়ার: ${escapeHtml(t.creatorName || "User")} · স্লট বাকি: ${t.remainingSlots}/${t.totalSlots}</span>
+                  <span>By ${escapeHtml(t.creatorName || "Buyer")} (${escapeHtml(String(t.creatorRole || "buyer").toUpperCase())}) · Slots: ${t.remainingSlots}/${t.totalSlots}</span>
                   ${
                     isOwner
                       ? `<span style="color:#93c5fd;">আপনার টাস্ক</span>`
-                      : isAvailable
+                      : canClaim
                         ? `<button class="btn btn-success btn-sm" onclick="claimTask('${t.id}')">সম্পন্ন ও ক্লেইম</button>`
-                        : `<span style="color:var(--muted);">সম্পন্ন / বন্ধ</span>`
+                        : `<span style="color:var(--muted);">${escapeHtml(String(t.status).toUpperCase())}</span>`
                   }
                 </div>
               </div>
             `;
           })
           .join("");
-      } catch (err) {
+      } catch (_) {
         listEl.innerHTML = `<div class="card-desc">টাস্ক লোড করা যায়নি।</div>`;
       }
     }
 
     async function claimTask(taskId) {
-      const proofText = prompt("কাজ সম্পন্ন করার সংক্ষিপ্ত নোট বা প্রমাণ লিখুন:") || "Completed task";
-      try {
-        const res = await fetch(`/api/marketplace/tasks/${encodeURIComponent(taskId)}/claim`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            workerId: currentUser.userId,
-            workerName: currentUser.name,
-            proofText,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) return showToast(data.error || "ক্লেইম করা যায়নি");
-
-        updateBalanceUI(data.balance);
-        playBeep(880, 0.1);
-        haptic("heavy");
-        showToast(`অভিনন্দন! +${data.rewardEarned} Pts পেয়েছেন`);
-        loadMarketplaceTasks();
-      } catch (err) {
-        showToast("ক্লেইম করতে সমস্যা হয়েছে");
+      if (!authToken) {
+        switchTab("profile", null);
+        return showToast("টাস্ক ক্লেইম করতে আগে লগইন করুন");
       }
+      const proofText = prompt("কাজ সম্পন্ন করার সংক্ষিপ্ত প্রমাণ বা নোট লিখুন:") || "Completed task";
+      const res = await fetch(`/api/marketplace/tasks/${encodeURIComponent(taskId)}/claim`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ proofText }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "ক্লেইম করা যায়নি");
+
+      updateBalanceUI(data.balance);
+      playBeep(880, 0.1);
+      haptic("heavy");
+      showToast(`+${data.rewardEarned} Pts পেয়েছেন!`);
+      loadMarketplaceTasks();
     }
 
     async function loadGames() {
@@ -806,7 +1189,6 @@
           id: "builtin_reflex",
           title: "⚡ Pulse Reflex Challenge",
           description: "টার্গেটে দ্রুত ট্যাপ করে সর্বোচ্চ স্কোর করুন।",
-          gameMode: "tap_reflex",
           durationSec: 20,
           targetSizePx: 64,
           pointsPerTap: 2,
@@ -817,7 +1199,6 @@
           id: "builtin_ludo",
           title: "🎲 Ludo Dice Sprint",
           description: "নির্ধারিত সময়ে ডাইস রোল করে পয়েন্ট সংগ্রহ করুন।",
-          gameMode: "ludo",
           durationSec: 25,
           targetSizePx: 72,
           pointsPerTap: 5,
@@ -837,8 +1218,8 @@
       listEl.innerHTML = allGames
         .map(
           (g) => `
-          <div class="task-item">
-            <div class="task-head">
+          <div class="item-box">
+            <div class="item-head">
               <div>
                 <div style="font-weight:700; font-size:14px;">${escapeHtml(g.title)}</div>
                 <div style="font-size:12px; color:var(--muted); margin-top:3px;">${escapeHtml(g.description || "")}</div>
@@ -886,7 +1267,7 @@
         document.getElementById("gameTimer").textContent = String(Math.max(0, timeLeft));
         if (timeLeft <= 0) {
           clearInterval(gameInterval);
-          board.innerHTML = `<div style="padding:14px; font-weight:700; color:#6ee7b7;">গেম শেষ! মোট স্কোর: ${gameScoreVal}</div>`;
+          board.innerHTML = `<div style="padding:14px; font-weight:700; color:#6ee7b7;">গেম শেষ! স্কোর: ${gameScoreVal}</div>`;
         }
       }, 1000);
     }
@@ -903,32 +1284,28 @@
       const resEl = document.getElementById("makerResult");
       resEl.innerHTML = `<div class="card-desc">গেম তৈরি হচ্ছে...</div>`;
 
-      try {
-        const res = await fetch("/api/generate-game", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.game) {
-          resEl.innerHTML = `<div class="card-desc">${escapeHtml(data.error || "তৈরি করা যায়নি")}</div>`;
-          return;
-        }
-
-        playBeep(820, 0.08);
-        showToast("নতুন গেম তৈরি হয়েছে!");
-        resEl.innerHTML = `
-          <div class="task-item">
-            <div style="font-weight:700;">${escapeHtml(data.game.title)}</div>
-            <div style="font-size:12px; color:var(--muted); margin:4px 0 8px;">${escapeHtml(data.game.description)}</div>
-            <button class="btn btn-success btn-sm" onclick='switchTab("games", null); startGame(${JSON.stringify(data.game)})'>
-              এখনই খেলুন
-            </button>
-          </div>
-        `;
-      } catch (err) {
-        resEl.innerHTML = `<div class="card-desc">সার্ভারে সংযোগ করা যায়নি।</div>`;
+      const res = await fetch("/api/generate-game", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.game) {
+        resEl.innerHTML = `<div class="card-desc">${escapeHtml(data.error || "তৈরি করা যায়নি")}</div>`;
+        return;
       }
+
+      playBeep(820, 0.08);
+      showToast("নতুন গেম তৈরি হয়েছে!");
+      resEl.innerHTML = `
+        <div class="item-box">
+          <div style="font-weight:700;">${escapeHtml(data.game.title)}</div>
+          <div style="font-size:12px; color:var(--muted); margin:4px 0 8px;">${escapeHtml(data.game.description)}</div>
+          <button class="btn btn-success btn-sm" onclick='switchTab("games", null); startGame(${JSON.stringify(data.game)})'>
+            এখনই খেলুন
+          </button>
+        </div>
+      `;
     }
 
     async function sendChatMessage() {
@@ -941,22 +1318,18 @@
       input.value = "";
       chatBox.scrollTop = chatBox.scrollHeight;
 
-      try {
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message }),
-        });
-        const data = await res.json();
-        const replyText = data.reply || "উত্তর পাওয়া যায়নি।";
-        latestGeneratedPrompt = data.generatedPrompt || replyText;
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      const data = await res.json();
+      const replyText = data.reply || "উত্তর পাওয়া যায়নি।";
+      latestGeneratedPrompt = data.generatedPrompt || replyText;
 
-        chatBox.innerHTML += `<div class="msg ai">${escapeHtml(replyText)}</div>`;
-        chatBox.scrollTop = chatBox.scrollHeight;
-        document.getElementById("lastPromptAction").style.display = "block";
-      } catch (err) {
-        chatBox.innerHTML += `<div class="msg ai">AI চ্যাটে সংযোগ করতে সমস্যা হয়েছে।</div>`;
-      }
+      chatBox.innerHTML += `<div class="msg ai">${escapeHtml(replyText)}</div>`;
+      chatBox.scrollTop = chatBox.scrollHeight;
+      document.getElementById("lastPromptAction").style.display = "block";
     }
 
     function sendGeneratedPromptToMaker() {
@@ -969,6 +1342,10 @@
     }
 
     async function spinJackpot() {
+      if (!authToken) {
+        switchTab("profile", null);
+        return showToast("জ্যাকপট স্পিন করতে আগে লগইন করুন");
+      }
       const btn = document.getElementById("spinBtn");
       const disp = document.getElementById("jackpotDisplay");
       btn.disabled = true;
@@ -977,8 +1354,7 @@
       try {
         const res = await fetch("/api/jackpot/spin", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: currentUser.userId }),
+          headers: authHeaders(),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -989,7 +1365,7 @@
           playBeep(920, 0.12);
           haptic("heavy");
         }
-      } catch (err) {
+      } catch (_) {
         disp.textContent = "ত্রুটি হয়েছে";
       } finally {
         btn.disabled = false;
@@ -1004,7 +1380,7 @@
         .replace(/"/g, "&quot;");
     }
 
-    initUser().then(() => {
+    loadMe().then(() => {
       loadMarketplaceTasks();
       loadGames();
     });

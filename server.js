@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import crypto from "crypto";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -31,10 +32,13 @@ if (!getApps().length) {
 const db = getFirestore();
 const gamesCollection = db.collection("custom_games");
 const usersCollection = db.collection("users");
+const sessionsCollection = db.collection("sessions");
 const marketplaceTasksCollection = db.collection("marketplace_tasks");
 const taskSubmissionsCollection = db.collection("task_submissions");
 const transactionsCollection = db.collection("transactions");
 const jackpotSpinsCollection = db.collection("jackpot_spins");
+const depositsCollection = db.collection("deposits");
+const withdrawalsCollection = db.collection("withdrawals");
 
 const apiKey = (process.env.GEMINI_API_KEY || "").trim();
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
@@ -43,7 +47,22 @@ const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
 const WEB_APP_URL = (process.env.WEB_APP_URL || "https://pulsetap-pro.onrender.com/").trim();
 
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "")
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
 const ALLOWED_MODES = ["snake", "ludo", "dodger", "collector", "tap_reflex"];
+const ALLOWED_ROLES = ["user", "buyer"];
+const ALLOWED_CURRENCIES = ["USD", "BTC", "USDT", "EUR"];
+const ALLOWED_METHODS = [
+  "Bitcoin (BTC)",
+  "USD Card / Stripe",
+  "PayPal",
+  "USDT (TRC20/ERC20)",
+  "International Wire / Wise",
+];
+
 const WELCOME_BONUS = 50;
 
 const JACKPOT_SLOTS = [
@@ -57,6 +76,57 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.static(__dirname));
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, storedHash = "") {
+  const [salt, originalHex] = String(storedHash).split(":");
+  if (!salt || !originalHex) return false;
+  const derivedBuf = crypto.scryptSync(password, salt, 64);
+  const originalBuf = Buffer.from(originalHex, "hex");
+  if (derivedBuf.length !== originalBuf.length) return false;
+  return crypto.timingSafeEqual(derivedBuf, originalBuf);
+}
+
+function sanitizeUserResponse(u = {}) {
+  const { passwordHash, ...safeUser } = u;
+  return safeUser;
+}
+
+function isAdminUser(user) {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  if (user.email && ADMIN_EMAILS.includes(String(user.email).toLowerCase())) return true;
+  return false;
+}
+
+async function getAuthenticatedUser(req) {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) return null;
+
+  const sessionSnap = await sessionsCollection.doc(token).get();
+  if (!sessionSnap.exists) return null;
+
+  const sessionData = sessionSnap.data();
+  if (!sessionData?.userId) return null;
+
+  const userRef = usersCollection.doc(sessionData.userId);
+  const userSnap = await userRef.get();
+  if (!userSnap.exists) return null;
+
+  const rawUser = userSnap.data();
+  const effectiveRole = isAdminUser(rawUser) ? "admin" : rawUser.role || "user";
+
+  return {
+    token,
+    userRef,
+    user: { ...rawUser, role: effectiveRole },
+  };
+}
 
 function detectModeFromPrompt(text = "") {
   const q = text.toLowerCase();
@@ -165,89 +235,182 @@ function pickWeightedSlot(slots) {
   return slots[0];
 }
 
-// ইউজার প্রোফাইল ইনিশিয়ালাইজ / লোড
-app.post("/api/user/init", async (req, res) => {
+// ---------- AUTH ROUTES ----------
+
+app.post("/api/auth/register", async (req, res) => {
   try {
-    const { userId, name, username } = req.body || {};
-    const safeId = String(userId || "").trim().slice(0, 80);
-    if (!safeId) {
-      return res.status(400).json({ error: "userId প্রয়োজন।" });
-    }
+    const { name, email, password, role } = req.body || {};
+    const cleanName = String(name || "").trim().slice(0, 80);
+    const cleanEmail = String(email || "").trim().toLowerCase().slice(0, 120);
+    const cleanPassword = String(password || "");
+    const cleanRole = ALLOWED_ROLES.includes(role) ? role : "user";
 
-    const userRef = usersCollection.doc(safeId);
-    const snap = await userRef.get();
-
-    if (!snap.exists) {
-      const newUser = {
-        userId: safeId,
-        name: String(name || "PulseTap Member").slice(0, 80),
-        username: String(username || "").slice(0, 50),
-        balance: WELCOME_BONUS,
-        tasksCreated: 0,
-        tasksCompleted: 0,
-        settings: {
-          soundEnabled: true,
-          hapticsEnabled: true,
-          autoOpenMaker: true,
-        },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      await userRef.set(newUser);
-      await transactionsCollection.add({
-        userId: safeId,
-        type: "welcome_bonus",
-        amount: WELCOME_BONUS,
-        balanceAfter: WELCOME_BONUS,
-        note: "নতুন অ্যাকাউন্ট ওয়েলকাম বোনাস",
-        createdAt: new Date().toISOString(),
+    if (!cleanName || !cleanEmail || cleanPassword.length < 6) {
+      return res.status(400).json({
+        error: "নাম, বৈধ ইমেইল এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।",
       });
-      return res.json({ user: newUser });
     }
 
-    const existing = snap.data();
-    const updated = {
-      ...(name ? { name: String(name).slice(0, 80) } : {}),
-      ...(username !== undefined ? { username: String(username).slice(0, 50) } : {}),
+    const existing = await usersCollection.where("email", "==", cleanEmail).limit(1).get();
+    if (!existing.empty) {
+      return res.status(409).json({ error: "এই ইমেইল দিয়ে ইতিমধ্যে অ্যাকাউন্ট খোলা আছে।" });
+    }
+
+    const userId = `acc_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+    const token = crypto.randomBytes(24).toString("hex");
+    const assignedRole = ADMIN_EMAILS.includes(cleanEmail) ? "admin" : cleanRole;
+
+    const userDoc = {
+      userId,
+      name: cleanName,
+      email: cleanEmail,
+      role: assignedRole,
+      passwordHash: hashPassword(cleanPassword),
+      balance: WELCOME_BONUS,
+      tasksCreated: 0,
+      tasksCompleted: 0,
+      settings: {
+        soundEnabled: true,
+        hapticsEnabled: true,
+        autoOpenMaker: true,
+      },
+      createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    await userRef.set(updated, { merge: true });
 
-    const txSnap = await transactionsCollection
-      .where("userId", "==", safeId)
-      .limit(20)
-      .get();
+    await usersCollection.doc(userId).set(userDoc);
+    await sessionsCollection.doc(token).set({
+      userId,
+      createdAt: new Date().toISOString(),
+    });
+
+    await transactionsCollection.add({
+      userId,
+      type: "welcome_bonus",
+      amount: WELCOME_BONUS,
+      balanceAfter: WELCOME_BONUS,
+      note: `নতুন ${assignedRole.toUpperCase()} অ্যাকাউন্ট ওয়েলকাম বোনাস`,
+      createdAt: new Date().toISOString(),
+    });
+
+    return res.status(201).json({
+      ok: true,
+      token,
+      user: sanitizeUserResponse(userDoc),
+    });
+  } catch (err) {
+    console.error("POST /api/auth/register error:", err);
+    return res.status(500).json({ error: "অ্যাকাউন্ট রেজিস্ট্রি করা যায়নি।" });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanPassword = String(password || "");
+
+    if (!cleanEmail || !cleanPassword) {
+      return res.status(400).json({ error: "ইমেইল এবং পাসওয়ার্ড দিন।" });
+    }
+
+    const snap = await usersCollection.where("email", "==", cleanEmail).limit(1).get();
+    if (snap.empty) {
+      return res.status(401).json({ error: "ইমেইল বা পাসওয়ার্ড সঠিক নয়।" });
+    }
+
+    const userData = snap.docs[0].data();
+    if (!verifyPassword(cleanPassword, userData.passwordHash)) {
+      return res.status(401).json({ error: "ইমেইল বা পাসওয়ার্ড সঠিক নয়।" });
+    }
+
+    const token = crypto.randomBytes(24).toString("hex");
+    await sessionsCollection.doc(token).set({
+      userId: userData.userId,
+      createdAt: new Date().toISOString(),
+    });
+
+    const effectiveRole = isAdminUser(userData) ? "admin" : userData.role || "user";
+
+    return res.json({
+      ok: true,
+      token,
+      user: sanitizeUserResponse({ ...userData, role: effectiveRole }),
+    });
+  } catch (err) {
+    console.error("POST /api/auth/login error:", err);
+    return res.status(500).json({ error: "লগইন করা যায়নি।" });
+  }
+});
+
+app.post("/api/auth/logout", async (req, res) => {
+  try {
+    const auth = await getAuthenticatedUser(req);
+    if (auth?.token) {
+      await sessionsCollection.doc(auth.token).delete();
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /api/auth/logout error:", err);
+    return res.status(500).json({ error: "লগআউট করা যায়নি।" });
+  }
+});
+
+app.get("/api/auth/me", async (req, res) => {
+  try {
+    const auth = await getAuthenticatedUser(req);
+    if (!auth) {
+      return res.status(401).json({ error: "লগইন করা নেই।" });
+    }
+
+    const [txSnap, depSnap, wdSnap] = await Promise.all([
+      transactionsCollection.where("userId", "==", auth.user.userId).limit(25).get(),
+      depositsCollection.where("userId", "==", auth.user.userId).limit(20).get(),
+      withdrawalsCollection.where("userId", "==", auth.user.userId).limit(20).get(),
+    ]);
 
     const transactions = txSnap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
 
+    const deposits = depSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+
+    const withdrawals = wdSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+
     return res.json({
-      user: { ...existing, ...updated },
+      ok: true,
+      user: sanitizeUserResponse(auth.user),
       transactions,
+      deposits,
+      withdrawals,
     });
   } catch (err) {
-    console.error("POST /api/user/init error:", err);
-    return res.status(500).json({ error: "ইউজার প্রোফাইল লোড করা যায়নি।" });
+    console.error("GET /api/auth/me error:", err);
+    return res.status(500).json({ error: "প্রোফাইল তথ্য লোড করা যায়নি।" });
   }
 });
 
-// ইউজার সেটিংস সেভ
+// ---------- SETTINGS & WALLET (PENDING DEPOSIT + WITHDRAW) ----------
+
 app.post("/api/user/settings", async (req, res) => {
   try {
-    const { userId, settings } = req.body || {};
-    const safeId = String(userId || "").trim();
-    if (!safeId || !settings || typeof settings !== "object") {
-      return res.status(400).json({ error: "সঠিক তথ্য দিন।" });
+    const auth = await getAuthenticatedUser(req);
+    if (!auth) {
+      return res.status(401).json({ error: "আগে লগইন করুন।" });
     }
 
+    const { settings } = req.body || {};
     const cleanSettings = {
-      soundEnabled: Boolean(settings.soundEnabled),
-      hapticsEnabled: Boolean(settings.hapticsEnabled),
-      autoOpenMaker: Boolean(settings.autoOpenMaker),
+      soundEnabled: Boolean(settings?.soundEnabled),
+      hapticsEnabled: Boolean(settings?.hapticsEnabled),
+      autoOpenMaker: Boolean(settings?.autoOpenMaker),
     };
 
-    await usersCollection.doc(safeId).set(
+    await auth.userRef.set(
       {
         settings: cleanSettings,
         updatedAt: new Date().toISOString(),
@@ -262,7 +425,355 @@ app.post("/api/user/settings", async (req, res) => {
   }
 });
 
-// মার্কেটপ্লেস টাস্ক লিস্ট
+// ডিপোজিট রিকোয়েস্ট -> সবসময় "pending" স্ট্যাটাসে সেভ হবে (Admin Approve করলে ব্যালেন্সে যোগ হবে)
+app.post("/api/wallet/deposit/request", async (req, res) => {
+  try {
+    const auth = await getAuthenticatedUser(req);
+    if (!auth) {
+      return res.status(401).json({ error: "ডিপোজিট করতে আগে লগইন করুন।" });
+    }
+
+    const { amount, currency, method, paymentRef } = req.body || {};
+    const numAmount = Number(amount);
+    const cleanCurrency = ALLOWED_CURRENCIES.includes(String(currency || "").toUpperCase())
+      ? String(currency).toUpperCase()
+      : "USD";
+    const cleanMethod = ALLOWED_METHODS.includes(method) ? method : "Bitcoin (BTC)";
+    const cleanRef = String(paymentRef || "").trim().slice(0, 140);
+
+    if (!numAmount || numAmount <= 0 || numAmount > 1000000) {
+      return res.status(400).json({ error: "সঠিক ডিপোজিট অ্যামাউন্ট দিন।" });
+    }
+    if (!cleanRef) {
+      return res.status(400).json({ error: "TxID / Wallet / Payment রেফারেন্স দিন।" });
+    }
+
+    const depRef = depositsCollection.doc();
+    const depositDoc = {
+      id: depRef.id,
+      userId: auth.user.userId,
+      userName: auth.user.name || "Member",
+      userEmail: auth.user.email || "",
+      userRole: auth.user.role || "user",
+      amount: numAmount,
+      currency: cleanCurrency,
+      method: cleanMethod,
+      paymentRef: cleanRef,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+
+    await depRef.set(depositDoc);
+
+    return res.status(201).json({
+      ok: true,
+      message: "ডিপোজিট রিকোয়েস্ট Pending অবস্থায় জমা হয়েছে। অ্যাডমিন অনুমোদন করলে ব্যালেন্সে যোগ হবে।",
+      deposit: depositDoc,
+    });
+  } catch (err) {
+    console.error("POST /api/wallet/deposit/request error:", err);
+    return res.status(500).json({ error: "ডিপোজিট রিকোয়েস্ট জমা দেওয়া যায়নি।" });
+  }
+});
+
+// উইথড্র রিকোয়েস্ট -> ব্যালেন্স হোল্ড করে "pending" স্ট্যাটাসে সেভ হবে
+app.post("/api/wallet/withdraw", async (req, res) => {
+  try {
+    const auth = await getAuthenticatedUser(req);
+    if (!auth) {
+      return res.status(401).json({ error: "উইথড্র করতে আগে লগইন করুন।" });
+    }
+
+    const { amount, currency, method, destination } = req.body || {};
+    const amt = Number(amount);
+    const cleanCurrency = ALLOWED_CURRENCIES.includes(String(currency || "").toUpperCase())
+      ? String(currency).toUpperCase()
+      : "USD";
+    const cleanMethod = ALLOWED_METHODS.includes(method) ? method : "Bitcoin (BTC)";
+    const cleanDest = String(destination || "").trim().slice(0, 140);
+
+    if (!amt || amt <= 0 || !cleanDest) {
+      return res.status(400).json({ error: "উইথড্র অ্যামাউন্ট এবং রিসিভিং অ্যাড্রেস/নম্বর দিন।" });
+    }
+
+    const result = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(auth.userRef);
+      const currentBalance = Number(snap.data()?.balance) || 0;
+      if (currentBalance < amt) {
+        throw new Error("INSUFFICIENT_BALANCE");
+      }
+
+      const nextBalance = currentBalance - amt;
+      const wdRef = withdrawalsCollection.doc();
+
+      tx.set(
+        auth.userRef,
+        {
+          balance: nextBalance,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      tx.set(wdRef, {
+        id: wdRef.id,
+        userId: auth.user.userId,
+        userName: auth.user.name || "Member",
+        userEmail: auth.user.email || "",
+        userRole: auth.user.role || "user",
+        amount: amt,
+        currency: cleanCurrency,
+        method: cleanMethod,
+        destination: cleanDest,
+        status: "pending",
+        createdAt: new Date().toISOString(),
+      });
+
+      tx.set(transactionsCollection.doc(), {
+        userId: auth.user.userId,
+        type: "withdraw_pending",
+        amount: -amt,
+        balanceAfter: nextBalance,
+        note: `উইথড্র রিকোয়েস্ট (${cleanMethod} · ${amt} ${cleanCurrency})`,
+        createdAt: new Date().toISOString(),
+      });
+
+      return { balance: nextBalance, withdrawalId: wdRef.id };
+    });
+
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    if (err?.message === "INSUFFICIENT_BALANCE") {
+      return res.status(400).json({ error: "উইথড্র করার মতো পর্যাপ্ত ব্যালেন্স নেই।" });
+    }
+    console.error("POST /api/wallet/withdraw error:", err);
+    return res.status(500).json({ error: "উইথড্র রিকোয়েস্ট করা যায়নি।" });
+  }
+});
+
+// ---------- ADMIN DASHBOARD ROUTES ----------
+
+app.get("/api/admin/overview", async (req, res) => {
+  try {
+    const auth = await getAuthenticatedUser(req);
+    if (!auth || auth.user.role !== "admin") {
+      return res.status(403).json({ error: "শুধুমাত্র অ্যাডমিন এই ড্যাশবোর্ড দেখতে পারবেন।" });
+    }
+
+    const [depSnap, wdSnap, usersSnap, tasksSnap] = await Promise.all([
+      depositsCollection.limit(100).get(),
+      withdrawalsCollection.limit(100).get(),
+      usersCollection.limit(100).get(),
+      marketplaceTasksCollection.limit(100).get(),
+    ]);
+
+    const deposits = depSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+
+    const withdrawals = wdSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+
+    const users = usersSnap.docs.map((d) => sanitizeUserResponse(d.data()));
+    const tasks = tasksSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+    return res.json({
+      ok: true,
+      stats: {
+        totalUsers: users.length,
+        totalBuyers: users.filter((u) => u.role === "buyer").length,
+        totalTasks: tasks.length,
+        pendingDeposits: deposits.filter((x) => x.status === "pending").length,
+        pendingWithdrawals: withdrawals.filter((x) => x.status === "pending").length,
+      },
+      deposits,
+      withdrawals,
+      users,
+    });
+  } catch (err) {
+    console.error("GET /api/admin/overview error:", err);
+    return res.status(500).json({ error: "অ্যাডমিন ওভারভিউ লোড করা যায়নি।" });
+  }
+});
+
+app.post("/api/admin/deposits/:depositId/review", async (req, res) => {
+  try {
+    const auth = await getAuthenticatedUser(req);
+    if (!auth || auth.user.role !== "admin") {
+      return res.status(403).json({ error: "অ্যাডমিন অনুমতি প্রয়োজন।" });
+    }
+
+    const depositId = String(req.params.depositId || "").trim();
+    const action = req.body?.action === "approve" ? "approve" : "reject";
+    const creditAmount = Math.min(1000000, Math.max(0, Number(req.body?.creditAmount) || 0));
+
+    const depRef = depositsCollection.doc(depositId);
+
+    const result = await db.runTransaction(async (tx) => {
+      const depSnap = await tx.get(depRef);
+      if (!depSnap.exists) throw new Error("DEPOSIT_NOT_FOUND");
+
+      const depData = depSnap.data();
+      if (depData.status !== "pending") throw new Error("ALREADY_REVIEWED");
+
+      if (action === "reject") {
+        tx.set(
+          depRef,
+          {
+            status: "rejected",
+            reviewedBy: auth.user.email,
+            reviewedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+        return { status: "rejected" };
+      }
+
+      const finalCredit = creditAmount > 0 ? creditAmount : Number(depData.amount) || 0;
+      const targetUserRef = usersCollection.doc(depData.userId);
+      const userSnap = await tx.get(targetUserRef);
+      if (!userSnap.exists) throw new Error("USER_NOT_FOUND");
+
+      const currentBal = Number(userSnap.data()?.balance) || 0;
+      const nextBal = currentBal + finalCredit;
+
+      tx.set(
+        targetUserRef,
+        {
+          balance: nextBal,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      tx.set(
+        depRef,
+        {
+          status: "approved",
+          creditedAmount: finalCredit,
+          reviewedBy: auth.user.email,
+          reviewedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      tx.set(transactionsCollection.doc(), {
+        userId: depData.userId,
+        type: "deposit_approved",
+        amount: finalCredit,
+        balanceAfter: nextBal,
+        note: `ডিপোজিট অনুমোদিত (${depData.method} · ${depData.amount} ${depData.currency})`,
+        createdAt: new Date().toISOString(),
+      });
+
+      return { status: "approved", creditedAmount: finalCredit, nextBalance: nextBal };
+    });
+
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    const errMap = {
+      DEPOSIT_NOT_FOUND: [404, "ডিপোজিট রিকোয়েস্ট পাওয়া যায়নি।"],
+      ALREADY_REVIEWED: [400, "এই ডিপোজিট ইতিমধ্যে রিভিউ করা হয়েছে।"],
+      USER_NOT_FOUND: [404, "ইউজারের অ্যাকাউন্ট পাওয়া যায়নি।"],
+    };
+    if (err?.message && errMap[err.message]) {
+      const [code, msg] = errMap[err.message];
+      return res.status(code).json({ error: msg });
+    }
+    console.error("POST /api/admin/deposits/:depositId/review error:", err);
+    return res.status(500).json({ error: "ডিপোজিট রিভিউ করা যায়নি।" });
+  }
+});
+
+app.post("/api/admin/withdrawals/:withdrawalId/review", async (req, res) => {
+  try {
+    const auth = await getAuthenticatedUser(req);
+    if (!auth || auth.user.role !== "admin") {
+      return res.status(403).json({ error: "অ্যাডমিন অনুমতি প্রয়োজন।" });
+    }
+
+    const withdrawalId = String(req.params.withdrawalId || "").trim();
+    const action = req.body?.action === "approve" ? "approve" : "reject";
+    const wdRef = withdrawalsCollection.doc(withdrawalId);
+
+    const result = await db.runTransaction(async (tx) => {
+      const wdSnap = await tx.get(wdRef);
+      if (!wdSnap.exists) throw new Error("WITHDRAWAL_NOT_FOUND");
+
+      const wdData = wdSnap.data();
+      if (wdData.status !== "pending") throw new Error("ALREADY_REVIEWED");
+
+      if (action === "approve") {
+        tx.set(
+          wdRef,
+          {
+            status: "paid",
+            reviewedBy: auth.user.email,
+            reviewedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+        return { status: "paid" };
+      }
+
+      const refundAmount = Number(wdData.amount) || 0;
+      const targetUserRef = usersCollection.doc(wdData.userId);
+      const userSnap = await tx.get(targetUserRef);
+      if (!userSnap.exists) throw new Error("USER_NOT_FOUND");
+
+      const currentBal = Number(userSnap.data()?.balance) || 0;
+      const nextBal = currentBal + refundAmount;
+
+      tx.set(
+        targetUserRef,
+        {
+          balance: nextBal,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      tx.set(
+        wdRef,
+        {
+          status: "rejected",
+          reviewedBy: auth.user.email,
+          reviewedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      tx.set(transactionsCollection.doc(), {
+        userId: wdData.userId,
+        type: "withdraw_refunded",
+        amount: refundAmount,
+        balanceAfter: nextBal,
+        note: `উইথড্র রিজেক্ট ও ব্যালেন্স ফেরত (${wdData.method})`,
+        createdAt: new Date().toISOString(),
+      });
+
+      return { status: "rejected", refunded: refundAmount, nextBalance: nextBal };
+    });
+
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    const errMap = {
+      WITHDRAWAL_NOT_FOUND: [404, "উইথড্র রিকোয়েস্ট পাওয়া যায়নি।"],
+      ALREADY_REVIEWED: [400, "এই উইথড্র ইতিমধ্যে রিভিউ করা হয়েছে।"],
+      USER_NOT_FOUND: [404, "ইউজারের অ্যাকাউন্ট পাওয়া যায়নি।"],
+    };
+    if (err?.message && errMap[err.message]) {
+      const [code, msg] = errMap[err.message];
+      return res.status(code).json({ error: msg });
+    }
+    console.error("POST /api/admin/withdrawals/:withdrawalId/review error:", err);
+    return res.status(500).json({ error: "উইথড্র রিভিউ করা যায়নি।" });
+  }
+});
+
+// ---------- MARKETPLACE TASKS (CREATE + CLAIM) ----------
+
 app.get("/api/marketplace/tasks", async (req, res) => {
   try {
     const snap = await marketplaceTasksCollection
@@ -282,32 +793,30 @@ app.get("/api/marketplace/tasks", async (req, res) => {
   }
 });
 
-// ইউজার/বায়ার নতুন টাস্ক তৈরি করবে
 app.post("/api/marketplace/tasks", async (req, res) => {
   try {
-    const { creatorId, creatorName, title, description, rewardPerTask, totalSlots } =
-      req.body || {};
+    const auth = await getAuthenticatedUser(req);
+    if (!auth) {
+      return res.status(401).json({ error: "টাস্ক তৈরি করতে আগে লগইন করুন।" });
+    }
 
-    const safeCreatorId = String(creatorId || "").trim();
+    const { title, description, rewardPerTask, totalSlots } = req.body || {};
     const safeTitle = String(title || "").trim().slice(0, 80);
     const safeDesc = String(description || "").trim().slice(0, 240);
     const reward = Math.min(500, Math.max(1, Number(rewardPerTask) || 0));
     const slots = Math.min(100, Math.max(1, Number(totalSlots) || 0));
 
-    if (!safeCreatorId || !safeTitle || !reward || !slots) {
+    if (!safeTitle || !reward || !slots) {
       return res.status(400).json({
         error: "টাস্কের শিরোনাম, প্রতি টাস্কের রিওয়ার্ড এবং স্লট সংখ্যা সঠিকভাবে দিন।",
       });
     }
 
     const totalBudget = reward * slots;
-    const creatorRef = usersCollection.doc(safeCreatorId);
     const newTaskRef = marketplaceTasksCollection.doc();
 
     const result = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(creatorRef);
-      if (!snap.exists) throw new Error("USER_NOT_FOUND");
-
+      const snap = await tx.get(auth.userRef);
       const userData = snap.data();
       const currentBalance = Number(userData?.balance) || 0;
       if (currentBalance < totalBudget) {
@@ -319,8 +828,9 @@ app.post("/api/marketplace/tasks", async (req, res) => {
 
       const taskDoc = {
         id: newTaskRef.id,
-        creatorId: safeCreatorId,
-        creatorName: String(creatorName || userData?.name || "Buyer").slice(0, 60),
+        creatorId: auth.user.userId,
+        creatorName: userData?.name || "Buyer",
+        creatorRole: userData?.role || "buyer",
         title: safeTitle,
         description: safeDesc || "নির্দেশনা অনুযায়ী কাজটি সম্পন্ন করুন।",
         rewardPerTask: reward,
@@ -333,7 +843,7 @@ app.post("/api/marketplace/tasks", async (req, res) => {
       };
 
       tx.set(
-        creatorRef,
+        auth.userRef,
         {
           balance: nextBalance,
           tasksCreated: nextCreatedCount,
@@ -343,7 +853,7 @@ app.post("/api/marketplace/tasks", async (req, res) => {
       );
       tx.set(newTaskRef, taskDoc);
       tx.set(transactionsCollection.doc(), {
-        userId: safeCreatorId,
+        userId: auth.user.userId,
         type: "task_create_escrow",
         taskId: newTaskRef.id,
         amount: -totalBudget,
@@ -357,9 +867,6 @@ app.post("/api/marketplace/tasks", async (req, res) => {
 
     return res.status(201).json({ ok: true, ...result });
   } catch (err) {
-    if (err?.message === "USER_NOT_FOUND") {
-      return res.status(404).json({ error: "ইউজার অ্যাকাউন্ট পাওয়া যায়নি।" });
-    }
     if (err?.message === "INSUFFICIENT_BALANCE") {
       return res.status(400).json({ error: "এই বাজেটের জন্য পর্যাপ্ত ব্যালেন্স নেই।" });
     }
@@ -368,31 +875,29 @@ app.post("/api/marketplace/tasks", async (req, res) => {
   }
 });
 
-// অন্য ইউজার টাস্ক সম্পন্ন করে রিওয়ার্ড ক্লেইম করবে
 app.post("/api/marketplace/tasks/:taskId/claim", async (req, res) => {
   try {
-    const taskId = String(req.params.taskId || "").trim();
-    const { workerId, workerName, proofText } = req.body || {};
-    const safeWorkerId = String(workerId || "").trim();
-
-    if (!taskId || !safeWorkerId) {
-      return res.status(400).json({ error: "taskId এবং workerId প্রয়োজন।" });
+    const auth = await getAuthenticatedUser(req);
+    if (!auth) {
+      return res.status(401).json({ error: "টাস্ক ক্লেইম করতে আগে লগইন করুন।" });
     }
 
+    const taskId = String(req.params.taskId || "").trim();
+    const { proofText } = req.body || {};
+    const safeWorkerId = auth.user.userId;
+
     const taskRef = marketplaceTasksCollection.doc(taskId);
-    const workerRef = usersCollection.doc(safeWorkerId);
     const submissionId = `${taskId}_${safeWorkerId}`;
     const submissionRef = taskSubmissionsCollection.doc(submissionId);
 
     const result = await db.runTransaction(async (tx) => {
       const [taskSnap, workerSnap, subSnap] = await Promise.all([
         tx.get(taskRef),
-        tx.get(workerRef),
+        tx.get(auth.userRef),
         tx.get(submissionRef),
       ]);
 
       if (!taskSnap.exists) throw new Error("TASK_NOT_FOUND");
-      if (!workerSnap.exists) throw new Error("WORKER_NOT_FOUND");
       if (subSnap.exists) throw new Error("ALREADY_CLAIMED");
 
       const taskData = taskSnap.data();
@@ -422,7 +927,7 @@ app.post("/api/marketplace/tasks/:taskId/claim", async (req, res) => {
       );
 
       tx.set(
-        workerRef,
+        auth.userRef,
         {
           balance: nextBalance,
           tasksCompleted: nextCompletedCount,
@@ -434,8 +939,8 @@ app.post("/api/marketplace/tasks/:taskId/claim", async (req, res) => {
       tx.set(submissionRef, {
         taskId,
         workerId: safeWorkerId,
-        workerName: String(workerName || workerData?.name || "Member").slice(0, 60),
-        proofText: String(proofText || "Completed").slice(0, 200),
+        workerName: workerData?.name || "User",
+        proofText: String(proofText || "Completed task").slice(0, 200),
         rewardEarned: reward,
         status: "approved",
         createdAt: new Date().toISOString(),
@@ -464,7 +969,6 @@ app.post("/api/marketplace/tasks/:taskId/claim", async (req, res) => {
   } catch (err) {
     const map = {
       TASK_NOT_FOUND: [404, "টাস্কটি পাওয়া যায়নি।"],
-      WORKER_NOT_FOUND: [404, "ইউজার প্রোফাইল পাওয়া যায়নি।"],
       ALREADY_CLAIMED: [400, "আপনি ইতিমধ্যে এই টাস্কটি সম্পন্ন করেছেন।"],
       SELF_CLAIM_NOT_ALLOWED: [400, "নিজের তৈরি টাস্ক থেকে নিজে রিওয়ার্ড নেওয়া যাবে না।"],
       NO_SLOTS_LEFT: [400, "এই টাস্কের সব স্লট শেষ হয়ে গেছে।"],
@@ -478,27 +982,24 @@ app.post("/api/marketplace/tasks/:taskId/claim", async (req, res) => {
   }
 });
 
-// Jackpot Spin
+// ---------- JACKPOT ----------
+
 app.post("/api/jackpot/spin", async (req, res) => {
   try {
-    const { userId } = req.body || {};
-    const safeUserId = String(userId || "").trim();
-    if (!safeUserId) {
-      return res.status(400).json({ error: "userId প্রয়োজন।" });
+    const auth = await getAuthenticatedUser(req);
+    if (!auth) {
+      return res.status(401).json({ error: "জ্যাকপট স্পিন করতে আগে লগইন করুন।" });
     }
 
-    const userRef = usersCollection.doc(safeUserId);
     const won = pickWeightedSlot(JACKPOT_SLOTS);
 
     const result = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(userRef);
-      if (!snap.exists) throw new Error("USER_NOT_FOUND");
-
+      const snap = await tx.get(auth.userRef);
       const currentBalance = Number(snap.data()?.balance) || 0;
       const nextBalance = currentBalance + won.points;
 
       tx.set(
-        userRef,
+        auth.userRef,
         {
           balance: nextBalance,
           updatedAt: new Date().toISOString(),
@@ -507,7 +1008,7 @@ app.post("/api/jackpot/spin", async (req, res) => {
       );
 
       tx.set(jackpotSpinsCollection.doc(), {
-        userId: safeUserId,
+        userId: auth.user.userId,
         slotId: won.id,
         label: won.label,
         points: won.points,
@@ -515,7 +1016,7 @@ app.post("/api/jackpot/spin", async (req, res) => {
       });
 
       tx.set(transactionsCollection.doc(), {
-        userId: safeUserId,
+        userId: auth.user.userId,
         type: "jackpot_win",
         amount: won.points,
         balanceAfter: nextBalance,
@@ -528,15 +1029,13 @@ app.post("/api/jackpot/spin", async (req, res) => {
 
     return res.json({ ok: true, ...result });
   } catch (err) {
-    if (err?.message === "USER_NOT_FOUND") {
-      return res.status(404).json({ error: "ইউজার প্রোফাইল পাওয়া যায়নি।" });
-    }
     console.error("POST /api/jackpot/spin error:", err);
     return res.status(500).json({ error: "জ্যাকপট স্পিন করা যায়নি।" });
   }
 });
 
-// AI Game Maker
+// ---------- AI GAME MAKER, GAMES & AI CHAT ----------
+
 app.post("/api/generate-game", async (req, res) => {
   const { prompt } = req.body || {};
   if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
@@ -553,11 +1052,6 @@ app.post("/api/generate-game", async (req, res) => {
         model: GEMINI_MODEL,
         contents: `You are a game designer for PulseTap Pro. Analyze the user prompt: "${cleanPrompt}".
 Pick the best gameMode from ["snake", "ludo", "dodger", "collector", "tap_reflex"].
-- Use "snake" if the user asks for snake / সাপ.
-- Use "ludo" if the user asks for ludo / লুডু / dice / board race.
-- Use "dodger" if dodging / avoiding obstacles / বাধা এড়ানো.
-- Use "collector" if catching / collecting items / coins / gems.
-- Use "tap_reflex" otherwise.
 Return strict JSON.`,
         config: {
           responseMimeType: "application/json",
@@ -598,7 +1092,7 @@ Return strict JSON.`,
     await gamesCollection.doc(safeGame.id).set(safeGame);
     return res.status(201).json({ game: safeGame });
   } catch (err) {
-    console.error("POST /api/generate-game Gemini error, using fallback:", err?.message || err);
+    console.error("POST /api/generate-game error, using fallback:", err?.message || err);
     try {
       const fallbackGame = buildSmartFallbackGame(cleanPrompt);
       await gamesCollection.doc(fallbackGame.id).set(fallbackGame);
@@ -610,7 +1104,6 @@ Return strict JSON.`,
   }
 });
 
-// গেম লিস্ট
 app.get("/api/games", async (req, res) => {
   try {
     const snapshot = await gamesCollection
@@ -630,7 +1123,6 @@ app.get("/api/games", async (req, res) => {
   }
 });
 
-// AI Chat -> রেডি-টু-ইউজ গেম প্রম্পট তৈরি
 app.post("/api/chat", async (req, res) => {
   const { message } = req.body || {};
   if (!message || typeof message !== "string" || !message.trim()) {
@@ -654,7 +1146,7 @@ app.post("/api/chat", async (req, res) => {
 The user says: "${cleanMsg}".
 Reply in clear Bengali:
 1) Give a short helpful note on the game idea.
-2) Then output a clean, ready-to-use game prompt that the user can send directly into AI Game Maker, including game type, theme/mood, pace, and reward/scoring rules.`,
+2) Then provide a clean, ready-to-use game prompt that can be sent directly into AI Game Maker, including game type, visual vibe, pace, and scoring/reward rules.`,
     });
 
     const textOut = response.text || "";
@@ -663,7 +1155,7 @@ Reply in clear Bengali:
       generatedPrompt: textOut,
     });
   } catch (err) {
-    console.error("POST /api/chat Gemini error:", err?.message || err);
+    console.error("POST /api/chat error:", err?.message || err);
     const fallbackPrompt = `"${cleanMsg}" অনুযায়ী একটি প্রফেশনাল গেম তৈরি করুন যেখানে স্কোর বাড়ার সাথে চ্যালেঞ্জ বাড়ে এবং বোনাস পয়েন্ট পাওয়া যায়।`;
     return res.json({
       reply: `AI চ্যাট সাময়িকভাবে ব্যস্ত, তবে আপনার জন্য এই প্রম্পটটি তৈরি করা হলো:\n\n${fallbackPrompt}`,
@@ -672,7 +1164,8 @@ Reply in clear Bengali:
   }
 });
 
-// Monetag Postback
+// ---------- MONETAG & TELEGRAM WEBHOOK ----------
+
 app.all("/api/monetag-postback", async (req, res) => {
   try {
     const payload = {
@@ -680,7 +1173,6 @@ app.all("/api/monetag-postback", async (req, res) => {
       ...req.body,
       receivedAt: new Date().toISOString(),
     };
-    console.log("Monetag Postback received:", payload);
     await db.collection("monetag_postbacks").add(payload);
     return res.status(200).send("OK");
   } catch (err) {
@@ -689,7 +1181,6 @@ app.all("/api/monetag-postback", async (req, res) => {
   }
 });
 
-// Telegram Webhook
 app.post("/api/telegram-webhook", async (req, res) => {
   try {
     if (!BOT_TOKEN) return res.status(200).send("OK");
